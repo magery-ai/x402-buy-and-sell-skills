@@ -26,6 +26,14 @@ function scratch() {
   return { dir, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
+// Windows reports native separators and checks text out as CRLF. The installer
+// writes files verbatim, so compare the tree shape and the text, not the
+// checkout's platform formatting.
+/** @param {string} p @returns {string} */
+const rel = (p) => p.replace(/\\/g, "/");
+/** @param {string} p @returns {string} */
+const text = (p) => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
+
 /**
  * Set or clear one environment variable for a test, restoring it after.
  * @param {import("node:test").TestContext} t @param {string} name @param {string | undefined} value
@@ -67,8 +75,8 @@ test("claude installs the two skill trees and nothing else", async (t) => {
   const written = await install("claude", s.dir);
 
   assert.equal(resolveSkillsRoot("claude", s.dir), root);
-  assert.deepEqual(written.map((p) => p.slice(root.length + 1)).sort(), FILES);
-  assert.deepEqual(walk(root).map((p) => p.slice(root.length + 1)).sort(), FILES);
+  assert.deepEqual(written.map((p) => rel(p.slice(root.length + 1))).sort(), FILES);
+  assert.deepEqual(walk(root).map((p) => rel(p.slice(root.length + 1))).sort(), FILES);
   assert.deepEqual(readdirSync(root).sort(), SKILLS);
   for (const path of written) {
     assert.ok(path.startsWith(root), path);
@@ -82,8 +90,8 @@ test("the skill text tells an agent the rules and where the references are", asy
   t.after(s.cleanup);
   const root = join(s.dir, ".claude", "skills");
   await install("claude", s.dir);
-  const buy = readFileSync(join(root, "x402-buy", "SKILL.md"), "utf8");
-  const sell = readFileSync(join(root, "x402-sell", "SKILL.md"), "utf8");
+  const buy = text(join(root, "x402-buy", "SKILL.md"));
+  const sell = text(join(root, "x402-sell", "SKILL.md"));
 
   assert.match(buy, /^---\nname: x402-buy\ndescription: /);
   assert.match(buy, /\{baseDir\}\/references\/networks\.md/);
@@ -115,7 +123,7 @@ test("a second install overwrites cleanly and leaves unrelated files alone", asy
 
   const second = await install("claude", s.dir);
   assert.deepEqual(second, first);
-  assert.match(readFileSync(skill, "utf8"), /^---\nname: x402-buy/);
+  assert.match(text(skill), /^---\nname: x402-buy/);
   assert.equal(readFileSync(join(root, "x402-buy", "local", "keep.txt"), "utf8"), "mine");
 });
 
@@ -195,7 +203,7 @@ test("cli prints every written path and can uninstall them", async (t) => {
   assert.equal(done.code, 0, done.err);
   const printed = done.out.trim().split("\n").filter(Boolean);
   assert.equal(printed.length, FILES.length);
-  assert.deepEqual(printed.map((p) => p.slice(join(home, ".claude", "skills").length + 1)).sort(), FILES);
+  assert.deepEqual(printed.map((p) => rel(p.slice(join(home, ".claude", "skills").length + 1))).sort(), FILES);
   for (const path of printed) assert.ok(existsSync(path), path);
 
   const removed = await run(["--agent", "claude", "--uninstall"], env);

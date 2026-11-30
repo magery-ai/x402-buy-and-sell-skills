@@ -18,6 +18,12 @@ const keyText = (home, name) => readFileSync(join(home, "keys", name), "utf8").t
 const EVM_KEY = `0x${"11".repeat(32)}`;
 const SEED = new Uint8Array(32).fill(3);
 
+// Windows has no POSIX modes: docs/security.md documents the key and policy
+// modes as advisory there, and ACL-based enforcement is a 0.2 task. These tests
+// assert the Unix contract, so they skip rather than accept a weaker value.
+const POSIX_MODES =
+  process.platform === "win32" && "POSIX modes are advisory on Windows (docs/security.md); ACL enforcement is not implemented";
+
 /** @returns {Promise<{ seed: Uint8Array, pub: Uint8Array, secret: Uint8Array, address: string }>} */
 async function svmFixture() {
   const kp = await createKeyPairFromPrivateKeyBytes(SEED, true);
@@ -30,7 +36,7 @@ async function svmFixture() {
   };
 }
 
-test("init writes 0700/0600 keys, a closed 0444 policy, and the matching address", async () => {
+test("init writes 0700/0600 keys, a closed 0444 policy, and the matching address", { skip: POSIX_MODES }, async () => {
   const { home, cleanup } = await makeHome();
   const x = join(home, "x402");
   try {
@@ -65,7 +71,7 @@ test("a second init refuses without force and leaves the key alone", async () =>
   }
 });
 
-test("force backs up the old keys, writes a new one, and re-closes the policy", async () => {
+test("force backs up the old keys, writes a new one, and re-closes the policy", { skip: POSIX_MODES }, async () => {
   const { home, cleanup } = await makeHome();
   const x = join(home, "x402");
   try {

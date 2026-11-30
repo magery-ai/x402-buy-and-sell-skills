@@ -38,10 +38,39 @@ function heavySkip() {
 }
 const HEAVY = heavySkip();
 
+const ALLOWED_ENV = ["HOME", "LANG", "PATH", "TZ"];
+
+/**
+ * What the OS itself adds when a process is started with only ALLOWED_ENV.
+ * @returns {Set<string>} key names the platform injects on its own
+ */
+function platformEnvBaseline() {
+  const probe = spawnSync(process.execPath, ["-e", "process.stdout.write(JSON.stringify(Object.keys(process.env)))"], {
+    env: { HOME: process.env.HOME ?? "", LANG: process.env.LANG ?? "", PATH: process.env.PATH ?? "", TZ: process.env.TZ ?? "" },
+    encoding: "utf8",
+  });
+  return new Set(JSON.parse(probe.stdout));
+}
+
 /** @returns {{ dir: string, cleanup: () => void }} */
 function scratch() {
   const dir = mkdtempSync(join(tmpdir(), "x402-sell-it-"));
-  return { dir, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+  // Windows releases a dead process's handles a moment later, so a single
+  // rmSync can lose to EBUSY on the directory that child just left.
+  return { dir, cleanup: () => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }) };
+}
+
+/**
+ * Kill a spawned server and wait for the exit. Its cwd lives in the scratch
+ * directory, and Windows will not delete a directory a live process holds.
+ * @param {import("node:child_process").ChildProcess} child
+ */
+async function stopChild(child) {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  await new Promise((resolve) => {
+    child.once("exit", resolve);
+    child.kill("SIGKILL");
+  });
 }
 
 /** @param {import("node:http").IncomingMessage} req @returns {Promise<Buffer>} */
@@ -171,7 +200,7 @@ async function startSell(t, opts) {
   let err = "";
   child.stderr?.setEncoding("utf8").on("data", (d) => (err += d));
   t.after(async () => {
-    child.kill("SIGKILL");
+    await stopChild(child);
     await facilitator.close();
     s.cleanup();
   });
@@ -367,7 +396,17 @@ process.stdin.on("end", () => {
   assert.equal(r.status, 200);
   /** @type {Record<string, string>} */
   const env = JSON.parse(r.body.toString("utf8"));
-  assert.deepEqual(Object.keys(env).sort(), ["HOME", "LANG", "PATH", "TZ"]);
+  // The proxy hands the child four names, but the OS adds its own entries to
+  // every process it starts (__CF_USER_TEXT_ENCODING on macOS,
+  // SYSTEMROOT/TEMP/... on Windows). Spawning the same interpreter with the
+  // same four names measures that baseline, so any key beyond it still fails.
+  const baseline = platformEnvBaseline();
+  assert.deepEqual(
+    Object.keys(env).filter((k) => !ALLOWED_ENV.includes(k) && !baseline.has(k)),
+    [],
+    "the proxy must not add environment keys",
+  );
+  for (const k of ALLOWED_ENV) assert.ok(k in env, `allowed key missing: ${k}`);
   assert.equal(env.X402_HOME, undefined);
   assert.equal(env.FACILITATOR_KEY, undefined);
   assert.equal(env.X402_FACILITATOR_URL, undefined);

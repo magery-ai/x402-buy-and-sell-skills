@@ -12,7 +12,8 @@ export async function makeHome() {
   return {
     home,
     cleanup: async () => {
-      await rm(home, { recursive: true, force: true });
+      // Windows releases handles a moment after a spawned command exits.
+      await rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     },
   };
 }

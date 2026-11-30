@@ -19,7 +19,22 @@ const USDC = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
 /** @returns {{ dir: string, cleanup: () => void }} */
 function scratch() {
   const dir = mkdtempSync(join(tmpdir(), "x402-mcp-it-"));
-  return { dir, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+  // Windows releases a dead process's handles a moment later, so a single
+  // rmSync can lose to EBUSY on the directory that child just left.
+  return { dir, cleanup: () => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }) };
+}
+
+/**
+ * Kill a spawned server and wait for the exit. Its cwd lives in the scratch
+ * directory, and Windows will not delete a directory a live process holds.
+ * @param {import("node:child_process").ChildProcess} child
+ */
+async function stopChild(child) {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  await new Promise((resolve) => {
+    child.once("exit", resolve);
+    child.kill("SIGKILL");
+  });
 }
 
 /** @param {import("node:http").IncomingMessage} req @returns {Promise<Buffer>} */
@@ -174,7 +189,7 @@ async function startMcp(t, target) {
     stdio: ["pipe", "pipe", "pipe"],
   });
   t.after(async () => {
-    child.kill("SIGKILL");
+    await stopChild(child);
     await facilitator.close();
     s.cleanup();
   });

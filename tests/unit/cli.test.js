@@ -16,6 +16,13 @@ import { initWallet } from "../../src/buy/wallet.js";
 
 const BIN = join(import.meta.dirname, "..", "..", "bin", "x402-buy.mjs");
 const EVM_KEY = `0x${"11".repeat(32)}`;
+
+// `--force` rewrites the read-only policy and key files, which relies on POSIX
+// rename semantics. Windows has no equivalent read-only mode; docs/security.md
+// documents the modes as advisory there and ACL enforcement is a 0.2 task.
+// Skip instead of accepting a weaker result.
+const POSIX_MODES =
+  process.platform === "win32" && "rewriting read-only key and policy files needs POSIX rename semantics; ACL enforcement is not implemented";
 const ADDRESS = "0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A"; // privateKeyToAccount(EVM_KEY)
 
 /**
@@ -155,7 +162,7 @@ test("init reads an imported key from stdin", async () => {
   await cleanup();
 });
 
-test("init --force prints the backup it wrote", async () => {
+test("init --force prints the backup it wrote", { skip: POSIX_MODES }, async () => {
   const { home, cleanup } = await makeHome();
   const x = join(home, "x402");
   assert.equal((await run(["init"], { home: x })).code, 0);
