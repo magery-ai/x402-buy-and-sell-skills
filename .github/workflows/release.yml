@@ -1,0 +1,40 @@
+name: release
+
+# Phase 2: OIDC trusted publishing from the public mirror. There is no token.
+# npm accepts this workflow because the package's trusted publisher names this
+# repository and file. Dispatch by hand after review; a `v*` tag trigger can
+# replace that once versioning is automated. Provenance is automatic for a
+# public repository publishing a public package.
+on:
+  workflow_dispatch:
+
+# Mint the short-lived credential npm exchanges for a publish token.
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.18.0   # the engines floor
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      # Node 22 ships npm 10; OIDC publishing needs npm >= 11.5.1.
+      - run: npm install -g npm@11.15.1
+      - run: npm ci
+      - name: Gates
+        run: |
+          npm test
+          npm run typecheck
+          npm run size
+          node scripts/check-package.mjs
+      - name: Publish
+        run: npm publish --access public

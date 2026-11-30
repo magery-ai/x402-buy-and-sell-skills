@@ -1,0 +1,25 @@
+# Secrets — keys live under ~/.x402, never here
+*.key
+*.private-key
+.env
+.env.*
+!.env.example
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# Dependencies and test/build artifacts
+node_modules/
+*.tsbuildinfo
+*.tgz
+paid-api/
+
+# Superpowers scratch workspace (ledger, briefs, review packages)
+.superpowers/
+
+# `dist/` is deliberately NOT ignored: the design forbids a build step, so if
+# one ever appears it should be visible in `git status`, not silently hidden.

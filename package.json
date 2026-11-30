@@ -1,0 +1,66 @@
+{
+  "name": "@magery-ai/x402-buy-and-sell-skills",
+  "version": "0.1.0",
+  "description": "Agent Skills for x402: a local wallet with a hard spend policy (x402-buy) and a one-command paid endpoint (x402-sell).",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/magery-ai/x402-buy-and-sell-skills.git"
+  },
+  "homepage": "https://github.com/magery-ai/x402-buy-and-sell-skills#readme",
+  "bugs": {
+    "url": "https://github.com/magery-ai/x402-buy-and-sell-skills/issues"
+  },
+  "keywords": [
+    "x402",
+    "agent-skills",
+    "ai-agents",
+    "payments",
+    "usdc",
+    "base",
+    "solana",
+    "mcp",
+    "micropayments"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "bin": {
+    "x402-buy": "bin/x402-buy.mjs",
+    "x402-sell": "bin/x402-sell.mjs",
+    "x402-install": "bin/x402-install.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "skills",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test \"tests/**/*.test.js\"",
+    "typecheck": "tsc --checkJs --noEmit",
+    "size": "node scripts/check-size.mjs && node scripts/check-package.mjs",
+    "pack-install": "node scripts/check-install.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@scure/base": "2.4.0",
+    "@solana/kit": "8.6.0",
+    "@x402/core": "2.32.0",
+    "@x402/evm": "2.32.0",
+    "@x402/express": "2.32.0",
+    "@x402/fetch": "2.32.0",
+    "@x402/mcp": "2.32.0",
+    "@x402/svm": "2.32.0",
+    "express": "5.3.0",
+    "viem": "2.58.8",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.6",
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2"
+  }
+}
