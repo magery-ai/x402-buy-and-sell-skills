@@ -138,7 +138,7 @@ about 0.002 SOL and rerun.
   skipped there and the rest of the suite still runs; the profile ACL, not the
   Unix mode, is the Windows boundary.
 - **No independent audit.** The code is small, has no build step, and is
-  covered by an adversarial test suite (239 tests at the time of writing),
+  covered by an adversarial test suite (240 tests at the time of writing),
   but it has not been professionally audited. Treat v0.1 as a testnet tool.
 - **Buy-side MCP is not in v0.1.** An MCP server is usually stdio with no
   host, so the host allowlist cannot key it honestly.

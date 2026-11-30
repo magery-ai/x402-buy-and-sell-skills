@@ -26,7 +26,10 @@ function assertOidcWorkflow(wf) {
   assert.doesNotMatch(text, /\n  (push|release|tags?):/);
   assert.match(text, /permissions:\n  id-token: write\n  contents: read/);
   assert.match(text, /npm publish --access public/);
-  assert.match(text, /npm install -g npm@11\.\d+\.\d+/);
+  const npmPin = /npm install -g npm@(\d+)\.(\d+)\.(\d+)/.exec(text);
+  assert.ok(npmPin, "the workflow pins an npm version");
+  const [major, minor] = npmPin.slice(1).map(Number);
+  assert.ok(major > 11 || (major === 11 && minor >= 5), "OIDC publishing needs npm >= 11.5.1");
   assert.doesNotMatch(text, /NODE_AUTH_TOKEN|secrets\.NPM_TOKEN/);
 }
 

@@ -25,10 +25,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22.18.0   # the engines floor
-          cache: npm
           registry-url: https://registry.npmjs.org
-      # Node 22 ships npm 10; OIDC publishing needs npm >= 11.5.1.
-      - run: npm install -g npm@11.15.1
+      # Node 22 ships npm 10; OIDC publishing needs npm >= 11.5.1. Pinned to the
+      # newest 11.x rather than a major range so the release tool is fixed.
+      - run: npm install -g npm@11.21.3
       - run: npm ci
       - name: Gates
         run: |
