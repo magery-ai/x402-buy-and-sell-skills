@@ -18,7 +18,7 @@ const SKIP = existsSync(SCRIPT) ? false : "publish.sh is workshop-only";
 
 const PRIVATE = /^(notes|requests|strategy)\/|^AGENTS\.md$|^scripts\/(gh-app-token\.mjs|publish\.sh)$|^\.superpowers\/|^assets\/README-final-draft\.md$/;
 const ALLOWED =
-  /^(bin|src|skills|tests|docs)\/|^assets\/(logo\.jpg|social-card\.jpg|demo\.gif|demo\.cast)$|^\.github\/workflows\/(ci|release)\.yml$|^\.gitignore$|^package(-lock)?\.json$|^README\.md$|^LICENSE$|^scripts\/check-(size|package|install)\.mjs$/;
+  /^(bin|src|skills|tests|docs)\/|^assets\/(logo\.jpg|social-card\.jpg|demo\.gif|demo\.cast)$|^\.github\/workflows\/(ci|release)\.yml$|^\.gitignore$|^package(-lock)?\.json$|^tsconfig\.json$|^README\.md$|^LICENSE$|^scripts\/check-(size|package|install)\.mjs$/;
 
 function scratch() {
   const dir = mkdtempSync(join(tmpdir(), "x402-publish-"));
@@ -61,6 +61,7 @@ function fakeSource(dir) {
   const files = {
     "package.json": '{ "name": "fake", "version": "0.0.0" }\n',
     "package-lock.json": "{}\n",
+    "tsconfig.json": "{}\n",
     ".gitignore": "node_modules/\n",
     "README.md": "# fake\n",
     LICENSE: "MIT\n",
@@ -101,6 +102,9 @@ test("a dry run lists exactly the public mirror whitelist and touches nothing", 
   assert.ok(files.length > 0);
   assert.ok(files.includes("package.json"));
   assert.ok(files.includes("package-lock.json"));
+  // tsc reads tsconfig.json; a mirror without it makes `npm run typecheck`
+  // print its usage and fail, which is exactly how the first mirror CI broke.
+  assert.ok(files.includes("tsconfig.json"));
   assert.ok(files.includes(".gitignore"));
   assert.ok(files.includes("README.md"));
   assert.ok(files.includes("LICENSE"));
