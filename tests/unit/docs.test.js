@@ -114,7 +114,7 @@ test("CHANGELOG 0.2.0 names the breaking changes and the manual fix", () => {
   assert.match(text, /CDP|Coinbase/);
 });
 
-test("the version and every ship list include 0.2.0 and CHANGELOG.md", () => {
+test("the version and ship gates include 0.2.0 and CHANGELOG.md", () => {
   const pkg = JSON.parse(read("package.json"));
   assert.equal(pkg.version, "0.2.0");
   assert.ok(pkg.files.includes("CHANGELOG.md"), "package.json files is missing CHANGELOG.md");
@@ -122,6 +122,4 @@ test("the version and every ship list include 0.2.0 and CHANGELOG.md", () => {
   assert.match(checkPackage, /const FILES = \[[^\]]*"CHANGELOG\.md"/);
   const checkInstall = read("scripts/check-install.mjs");
   assert.match(checkInstall, /CHANGELOG\\\.md|CHANGELOG\.md/);
-  const publish = read(join("scripts", "publish.sh"));
-  assert.match(publish, /CHANGELOG\.md/);
 });

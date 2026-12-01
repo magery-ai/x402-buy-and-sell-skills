@@ -108,6 +108,7 @@ test("a dry run lists exactly the public mirror whitelist and touches nothing", 
   assert.ok(files.includes("tsconfig.json"));
   assert.ok(files.includes(".gitignore"));
   assert.ok(files.includes("README.md"));
+  assert.ok(files.includes("CHANGELOG.md"));
   assert.ok(files.includes("LICENSE"));
   assert.ok(files.includes(".github/workflows/ci.yml"));
   assert.ok(files.includes(".github/workflows/release.yml"));
