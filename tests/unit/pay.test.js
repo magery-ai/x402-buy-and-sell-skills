@@ -509,6 +509,9 @@ test("a solana offer without a solana key is refused before any signing", async 
           accept({
             network: "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
             asset: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+            // The SVM exact scheme always adds these; this case is about the
+            // missing wallet key, not about the offer shape.
+            extra: { feePayer: "So11111111111111111111111111111111111111112", transactionVersions: [0] },
           }),
         ]),
       },

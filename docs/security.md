@@ -68,11 +68,12 @@ ignored. The manual fix is to move the old files into `testnet/`, run
 | Malformed 402 | Strict decode; any parse error denies |
 | `x402Version: 1` or missing | Deny before selection |
 | `allow` entry trickery (`evil.com@api.example.com`) | Host compared after URL parse, not by substring |
+| SVM facilitator fields in `extra` | `feePayer`/`transactionVersions`/blockhash are shape-checked per chain family; `splits` and unknown keys stay denied |
 | Mainnet pointed at the testnet facilitator | `x402.org` is refused by name on mainnet |
 | Facilitator impersonation by URL | Only the exact CDP and PayAI URLs select a credentialed provider; any other URL is unauthenticated HTTP |
 | PayAI token replay or expiry | A fresh EdDSA JWT with a 2-minute TTL is minted per HTTP call, never cached |
 | Credentials file readable by another user | `~/.x402/facilitator.json` must be `0600`, checked before use |
-| RPC override changing what is signed | `X402_RPC_URL` is transport only; domain/asset come from the table |
+| RPC override changing the payment | `X402_RPC_URL` supplies transport and the 402 blockhash; network, USDC asset and signed domain come from the table |
 
 ## The policy file is not tamper-proof
 

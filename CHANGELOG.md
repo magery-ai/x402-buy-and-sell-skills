@@ -4,6 +4,28 @@ All notable changes to `@magery-ai/x402-buy-and-sell-skills`. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project uses semantic versioning.
 
+## Unreleased
+
+### Fixed
+
+- **Solana payments were refused before signing.** The spend guard allowed only
+  the EVM `extra` keys (`name`, `version`, `paymentFlow`), but every SVM offer
+  carries `feePayer` and `transactionVersions`, and an RPC-backed seller also
+  sends `recentBlockhash` and `lastValidBlockHeight`. Every Solana payment was
+  denied as an unknown lever. The safe set is now per chain family, and the SVM
+  fields are shape-checked: a 32-byte base58 `feePayer` and `recentBlockhash`,
+  `transactionVersions` a non-empty subset of `[0,1]`, and a non-negative
+  `lastValidBlockHeight`. `splits` and every other unknown key stay denied, and
+  an EVM offer still refuses the SVM keys. Testnet only ever selected EVM, so
+  live Solana was the first place this surfaced.
+- **Solana sellers advertised no blockhash.** `serverSchemeFor` built
+  `ExactSvmScheme` without an RPC URL, so `enhancePaymentRequirements` never
+  added `recentBlockhash`/`lastValidBlockHeight` to the 402. A facilitator that
+  simulates on its own node cannot see the buyer's blockhash and rejected a
+  valid payment with `BlockhashNotFound`. The SVM scheme now gets the network's
+  RPC (`X402_RPC_URL` is honoured as the same override the ATA check uses), so
+  the 402 carries a fresh blockhash from the RPC family the facilitator uses.
+
 ## 0.2.0
 
 Mainnet support for both skills: Base and Solana mainnet, USDC, the `exact`

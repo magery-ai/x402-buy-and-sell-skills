@@ -5,6 +5,7 @@
 // spec, not trusted from the table under test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { SELL_NETWORKS, SELL_NETWORK_NAMES, isMainnet, rpcFor, serverSchemeFor } from "../../src/sell/networks.js";
@@ -63,6 +64,67 @@ test("serverSchemeFor picks the family from the CAIP-2", () => {
   assert.equal(serverSchemeFor("base-sepolia").constructor.name, "ExactEvmScheme");
   assert.equal(serverSchemeFor("solana").constructor.name, "ExactSvmScheme");
   assert.equal(serverSchemeFor("solana-devnet").constructor.name, "ExactSvmScheme");
+});
+
+test("the SVM 402 carries a fresh blockhash from the network's RPC", async (t) => {
+  // A facilitator that simulates on its own node cannot see the buyer's
+  // blockhash, so the 402 must embed one from the RPC family it will use.
+  /** @type {string[]} */
+  const methods = [];
+  const server = createServer((req, res) => {
+    let body = "";
+    req.on("data", (chunk) => {
+      body += chunk;
+    });
+    req.on("end", () => {
+      const call = JSON.parse(body);
+      methods.push(call.method);
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: call.id,
+          result: {
+            context: { slot: 1 },
+            value: { blockhash: "11111111111111111111111111111111", lastValidBlockHeight: 42 },
+          },
+        }),
+      );
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(undefined)));
+  t.after(() => new Promise((resolve) => server.close(() => resolve(undefined))));
+  const port = /** @type {import("node:net").AddressInfo} */ (server.address()).port;
+  const saved = process.env.X402_RPC_URL;
+  process.env.X402_RPC_URL = `http://127.0.0.1:${port}`;
+  try {
+    const net = SELL_NETWORKS["solana-devnet"];
+    const enhanced = await serverSchemeFor("solana-devnet").enhancePaymentRequirements(
+      {
+        scheme: "exact",
+        network: net.caip2,
+        asset: /** @type {string} */ (net.mint),
+        amount: "10000",
+        payTo: "5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1",
+        maxTimeoutSeconds: 60,
+        extra: {},
+      },
+      {
+        x402Version: 2,
+        scheme: "exact",
+        network: net.caip2,
+        extra: { feePayer: "So11111111111111111111111111111111111111112", transactionVersions: [0] },
+      },
+      [],
+    );
+    assert.deepEqual(methods, ["getLatestBlockhash"]);
+    assert.equal(enhanced.extra.recentBlockhash, "11111111111111111111111111111111");
+    assert.equal(enhanced.extra.lastValidBlockHeight, "42");
+    assert.equal(enhanced.extra.feePayer, "So11111111111111111111111111111111111111112");
+  } finally {
+    if (saved === undefined) delete process.env.X402_RPC_URL;
+    else process.env.X402_RPC_URL = saved;
+  }
 });
 
 test("X402_RPC_URL is read only in rpcFor, never a second time at module load", () => {

@@ -134,6 +134,84 @@ test("paymentFlow is an allowed extra", async () => {
   assert.equal(await guard(req({ extra: { name: "USDC", version: "2", paymentFlow: "upfront" } }), context()), undefined);
 });
 
+// SVM facilitators put the fee payer and transaction shape in extra. Before
+// 0.2.1 the EVM-only allowlist denied every Solana payment as an unknown
+// lever, and testnet only ever selected EVM, so the live smoke found it.
+const SOL_CAIP2 = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
+const SOL_USDC = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
+const SOL_PAY_TO = "5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1";
+const OTHER_SOL_PAY_TO = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const FEE_PAYER = "So11111111111111111111111111111111111111112";
+const BLOCKHASH = "11111111111111111111111111111111";
+
+/** @param {Record<string, unknown>} [extra] */
+function solReq(extra = {}) {
+  return req({ network: SOL_CAIP2, asset: SOL_USDC, payTo: SOL_PAY_TO, extra });
+}
+
+function solanaContext() {
+  return context({ policy: policy({ allow: [{ host: HOST, payTo: SOL_PAY_TO }] }) });
+}
+
+test("the SVM exact-scheme extra passes", async () => {
+  const extra = { feePayer: FEE_PAYER, transactionVersions: [0], recentBlockhash: BLOCKHASH, lastValidBlockHeight: "12345" };
+  assert.equal(await guard(solReq(extra), solanaContext()), undefined);
+});
+
+test("the real ExactSvmScheme output passes the guard", async () => {
+  // Pins the actual SDK shape instead of a hand-written fixture: with no rpcUrl
+  // enhancePaymentRequirements adds feePayer and transactionVersions only, and
+  // makes no network call.
+  const { ExactSvmScheme } = await import("@x402/svm/exact/server");
+  const enhanced = await new ExactSvmScheme().enhancePaymentRequirements(
+    { scheme: "exact", network: SOL_CAIP2, asset: SOL_USDC, amount: "10000", payTo: SOL_PAY_TO, maxTimeoutSeconds: 60, extra: {} },
+    { x402Version: 2, scheme: "exact", network: SOL_CAIP2, extra: { feePayer: FEE_PAYER, transactionVersions: [0, 1] } },
+    [],
+  );
+  assert.equal(enhanced.extra.feePayer, FEE_PAYER);
+  assert.deepEqual(enhanced.extra.transactionVersions, [0, 1]);
+  assert.equal(await guard(enhanced, solanaContext()), undefined);
+});
+
+test("a feePayer that comes with a redirected payTo is denied", async () => {
+  const r = { ...solReq({ feePayer: FEE_PAYER }), payTo: OTHER_SOL_PAY_TO };
+  await deny("payTo", r, solanaContext());
+});
+
+test("splits are still denied on SVM", async () => {
+  await deny("extra", solReq({ feePayer: FEE_PAYER, splits: [{ payTo: SOL_PAY_TO, bps: 5000 }] }), solanaContext());
+});
+
+test("transactionVersions must be a non-empty subset of [0,1]", async () => {
+  for (const bad of [[], [2], ["0"], [0, 2], [0, null], "0", 0]) {
+    await deny("extra", solReq({ transactionVersions: bad }), solanaContext());
+  }
+  for (const good of [[0], [1], [0, 1], [1, 0]]) {
+    assert.equal(await guard(solReq({ transactionVersions: good }), solanaContext()), undefined);
+  }
+});
+
+test("feePayer must be a 32-byte base58 public key", async () => {
+  for (const bad of ["", "0xabc", "not base58!", "short"]) {
+    await deny("extra", solReq({ feePayer: bad }), solanaContext());
+  }
+});
+
+test("the dynamic blockhash fields are validated", async () => {
+  for (const bad of [
+    { recentBlockhash: "nope" },
+    { recentBlockhash: BLOCKHASH, lastValidBlockHeight: "12x" },
+    { recentBlockhash: BLOCKHASH, lastValidBlockHeight: -1 },
+  ]) {
+    await deny("extra", solReq(bad), solanaContext());
+  }
+  assert.equal(await guard(solReq({ recentBlockhash: BLOCKHASH, lastValidBlockHeight: 5 }), solanaContext()), undefined);
+});
+
+test("an EVM offer still refuses the SVM keys", async () => {
+  await deny("extra", req({ extra: { name: "USDC", version: "2", feePayer: FEE_PAYER } }));
+});
+
 test("a scheme other than exact is denied", async () => {
   await deny("scheme", req({ scheme: "upto" }));
 });

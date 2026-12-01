@@ -54,7 +54,14 @@ export function rpcFor(name) {
   return override === undefined || override === "" ? rpc : override;
 }
 
-/** @param {SellNetwork} name @returns {import("@x402/core/types").SchemeNetworkServer} */
+/**
+ * The server scheme for a network. SVM is given the network's RPC so
+ * `enhancePaymentRequirements` can embed a recent blockhash: a facilitator
+ * that simulates on its own node never sees the buyer's blockhash, and a
+ * valid payment then fails with `BlockhashNotFound`.
+ * @param {SellNetwork} name @returns {import("@x402/core/types").SchemeNetworkServer}
+ */
 export function serverSchemeFor(name) {
-  return SELL_NETWORKS[name].caip2.startsWith("eip155:") ? new ExactEvmScheme() : new ExactSvmScheme();
+  if (SELL_NETWORKS[name].caip2.startsWith("eip155:")) return new ExactEvmScheme();
+  return new ExactSvmScheme({ rpcUrl: rpcFor(name) });
 }

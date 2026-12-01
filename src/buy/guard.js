@@ -10,7 +10,8 @@ import { formatUsdc } from "../shared/amount.js";
 import { selectAllowEntry } from "../shared/hosts.js";
 import { PolicyError } from "../shared/policy.js";
 import { dayTotals } from "../shared/ledger.js";
-import { NETWORKS, networkName, profileMismatch, profileOfNetwork } from "./networks.js";
+import { extraProblem } from "./extra.js";
+import { familyOf, NETWORKS, networkName, profileMismatch, profileOfNetwork } from "./networks.js";
 import { microOf } from "./pay-offer.js";
 
 /** @typedef {import("../shared/types.js").Policy} Policy */
@@ -38,9 +39,9 @@ export class ApprovalDenied extends Error {
 
 // `name` and `version` are the EIP-712 domain of the USDC contract, so the EVM
 // scheme cannot sign without them; `paymentFlow` is the SDK's routing hint.
-// Anything else is a lever we do not understand — `splits` alone can carve
-// eight payees out of `amount` while `payTo` still matches the pin.
-const SAFE_EXTRA = new Set(["name", "version", "paymentFlow"]);
+// SVM has its own safe set in extra.js. Anything else is a lever we do not
+// understand — `splits` alone can carve eight payees out of `amount` while
+// `payTo` still matches the pin.
 const MAX_TIMEOUT_SECONDS = 300;
 
 /**
@@ -89,10 +90,8 @@ export async function guard(requirements, ctx) {
   if (!Number.isInteger(timeout) || timeout < 1 || timeout > MAX_TIMEOUT_SECONDS) {
     throw new PolicyDenied("timeout", `denied: maxTimeoutSeconds ${String(timeout)} is outside 1..${MAX_TIMEOUT_SECONDS}`);
   }
-  const extra = requirements.extra ?? {};
-  for (const key of Object.keys(extra)) {
-    if (!SAFE_EXTRA.has(key)) throw new PolicyDenied("extra", `denied: extra key ${key} is not one this client understands`);
-  }
+  const problem = extraProblem(requirements.extra, familyOf(name));
+  if (problem !== undefined) throw new PolicyDenied("extra", `denied: ${problem}`);
 
   // Money. An `unknown` reservation holds budget across midnight.
   const amount = microOf(requirements.amount);
