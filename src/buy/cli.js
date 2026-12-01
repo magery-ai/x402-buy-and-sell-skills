@@ -12,16 +12,17 @@ import { ApprovalDenied } from "./guard.js";
 import { OutcomeUnknown, RemoteFailed } from "./pay-errors.js";
 import { LockBusy } from "../shared/ledger.js";
 import { PolicyError } from "../shared/policy.js";
+import { assertNoLegacyLayout } from "../shared/profile.js";
 import { init, payCommand, receipts, resolve, status } from "./commands.js";
 
 export const USAGE = `Usage: x402-buy <command> [options]
 
 Commands:
-  init [--import [--key-file <path>]] [--networks base-sepolia,solana-devnet] [--force]
+  init [--import [--key-file <path>]] [--networks base,solana,base-sepolia,solana-devnet] [--force]
   status
-  pay <url> [--method GET] [--data -] [--header 'k: v']... [--idempotency-key k]
-  receipts [--limit 20]
-  resolve <requestId> <settled|failed>
+  pay <url> [--method GET] [--data -] [--header 'k: v']... [--idempotency-key k] [--testnet]
+  receipts [--limit 20] [--testnet]
+  resolve <requestId> <settled|failed> [--testnet]
 
 Exit codes: 0 ok, 2 policy denied, 3 approval required but no TTY,
 4 payment outcome unknown, 5 local or pre-payment failure (nothing signed),
@@ -69,6 +70,8 @@ export async function runCli(argv) {
       process.stdout.write(USAGE);
       return 0;
     }
+    // Before any command reads or writes state: v0.1's root layout is refused.
+    assertNoLegacyLayout(home);
     const [command, ...rest] = argv;
     switch (command) {
       case "init":

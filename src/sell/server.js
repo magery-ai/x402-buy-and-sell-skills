@@ -5,39 +5,18 @@ import express from "express";
 import { appendFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { HTTPFacilitatorClient, x402ResourceServer } from "@x402/core/server";
+import { x402ResourceServer } from "@x402/core/server";
 import { paymentMiddleware } from "@x402/express";
-import { ExactEvmScheme } from "@x402/evm/exact/server";
-import { ExactSvmScheme } from "@x402/svm/exact/server";
-import { loadSellConfig, SellConfigError, validateSellConfig } from "./config.js";
+import { loadSellConfig, SellConfigError } from "./config.js";
+import { facilitatorFor, facilitatorSpec } from "./cdp.js";
 import { forwardTarget, ForwardError } from "./forward.js";
+import { SELL_NETWORKS, serverSchemeFor } from "./networks.js";
+import { validateSellConfig } from "./validate.js";
 
 /** @typedef {import("./config.js").SellConfig} SellConfig */
 
-const DEFAULT_FACILITATOR = "https://x402.org/facilitator";
-/** @type {Record<SellConfig["network"], { caip2: `${string}:${string}`, scheme: () => import("@x402/core/types").SchemeNetworkServer }>} */
-const NETWORKS = {
-  "base-sepolia": { caip2: "eip155:84532", scheme: () => new ExactEvmScheme() },
-  "solana-devnet": { caip2: "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", scheme: () => new ExactSvmScheme() },
-};
-
 /** @param {unknown} e @returns {string} */
 const msg = (e) => (e instanceof Error ? e.message : String(e));
-
-/** The facilitator is fixed for v0.1; the env override exists so a test can
- * answer verify/settle without a chain. An invalid URL is a config error. */
-function facilitatorUrl() {
-  const raw = process.env.X402_FACILITATOR_URL ?? DEFAULT_FACILITATOR;
-  /** @type {URL} */
-  let url;
-  try {
-    url = new URL(raw);
-  } catch {
-    throw new SellConfigError("X402_FACILITATOR_URL is not a URL");
-  }
-  if (url.protocol !== "http:" && url.protocol !== "https:") throw new SellConfigError("X402_FACILITATOR_URL must be http(s)");
-  return url.toString().replace(/\/$/, "");
-}
 
 /** @param {import("node:http").IncomingHttpHeaders} headers @returns {Record<string, string>} */
 function stringHeaders(headers) {
@@ -63,10 +42,10 @@ function recordSale(c) {
 /** @param {SellConfig} config @returns {Promise<void>} */
 export async function main(config) {
   await validateSellConfig(config);
-  const network = NETWORKS[config.network];
-  const resourceServer = new x402ResourceServer(new HTTPFacilitatorClient({ url: facilitatorUrl() })).register(
-    network.caip2,
-    network.scheme(),
+  const spec = facilitatorSpec({ network: config.network, env: process.env });
+  const resourceServer = new x402ResourceServer(await facilitatorFor(spec)).register(
+    SELL_NETWORKS[config.network].caip2,
+    serverSchemeFor(config.network),
   );
   resourceServer.onAfterSettle(async (context) => recordSale(context));
 
@@ -75,7 +54,7 @@ export async function main(config) {
     res.json({ ok: true });
   });
   app.use(express.raw({ type: () => true, limit: "10mb" }));
-  const accepts = { scheme: "exact", price: config.price, network: network.caip2, payTo: config.payTo, maxTimeoutSeconds: 60 };
+  const accepts = { scheme: "exact", price: config.price, network: SELL_NETWORKS[config.network].caip2, payTo: config.payTo, maxTimeoutSeconds: 60 };
   const route = { accepts, ...(config.description === undefined ? {} : { description: config.description }) };
   app.use(paymentMiddleware({ "*": route }, resourceServer));
   app.use(async (req, res) => {

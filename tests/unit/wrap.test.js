@@ -13,16 +13,19 @@ import { dependenciesFor, wrap } from "../../src/sell/wrap.js";
 const PAY_TO = "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed";
 const SOL_PAY_TO = "5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1";
 const TEMPLATES = join(import.meta.dirname, "..", "..", "src", "sell");
-const JS = ["config.js", "forward.js", "mcp.js", "server.js", "solana.js"];
+const JS = ["cdp.js", "config.js", "forward.js", "mcp.js", "networks.js", "server.js", "solana.js", "validate.js"];
 const FILES = [
   "README.md",
+  "cdp.js",
   "config.js",
   "forward.js",
   "jsconfig.json",
   "mcp.js",
+  "networks.js",
   "package.json",
   "server.js",
   "solana.js",
+  "validate.js",
   "x402.sell.json",
 ];
 const PIN = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
@@ -56,7 +59,7 @@ function packageOf(spec) {
   return spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0];
 }
 
-test("wrap writes exactly the nine project files", async () => {
+test("wrap writes exactly the twelve project files", async () => {
   const s = scratch();
   try {
     const result = await wrapHere(s.dir);
@@ -210,6 +213,31 @@ test("a Solana ATA that does not exist fails before --out is created", async () 
     );
     assert.equal(existsSync(out), false);
   } finally {
+    s.cleanup();
+  }
+});
+
+test("a mainnet wrap resolves the facilitator before writing", async () => {
+  const s = scratch();
+  const savedUrl = process.env.X402_FACILITATOR_URL;
+  const savedCred = process.env.X402_FACILITATOR_CREDENTIALS;
+  try {
+    delete process.env.X402_FACILITATOR_URL;
+    process.env.X402_FACILITATOR_CREDENTIALS = join(s.dir, "missing-facilitator.json");
+    await assert.rejects(wrapHere(s.dir, { network: "base", confirm: async () => true }), /facilitator\.json/);
+    assert.equal(existsSync(join(s.dir, "paid-api")), false);
+
+    delete process.env.X402_FACILITATOR_CREDENTIALS;
+    process.env.X402_FACILITATOR_URL = "http://127.0.0.1:1";
+    const result = await wrapHere(s.dir, { network: "base", acceptRealMoney: true });
+    assert.ok(result.files.includes("networks.js"));
+    const c = JSON.parse(readFileSync(join(result.dir, "x402.sell.json"), "utf8"));
+    assert.equal(c.network, "base");
+  } finally {
+    if (savedUrl === undefined) delete process.env.X402_FACILITATOR_URL;
+    else process.env.X402_FACILITATOR_URL = savedUrl;
+    if (savedCred === undefined) delete process.env.X402_FACILITATOR_CREDENTIALS;
+    else process.env.X402_FACILITATOR_CREDENTIALS = savedCred;
     s.cleanup();
   }
 });

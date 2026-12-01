@@ -1,7 +1,7 @@
 // @ts-check
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { base58 } from "@scure/base";
 import { privateKeyToAccount } from "viem/accounts";
@@ -14,6 +14,8 @@ import { addresses, initWallet, loadWallets } from "../../src/buy/wallet.js";
 const mode = (p) => statSync(p).mode & 0o777;
 /** @param {string} home @param {string} name @returns {string} */
 const keyText = (home, name) => readFileSync(join(home, "keys", name), "utf8").trim();
+/** @param {string} x @param {string} profile @returns {string} */
+const policyPath = (x, profile) => join(x, profile, POLICY_FILE);
 
 const EVM_KEY = `0x${"11".repeat(32)}`;
 const SEED = new Uint8Array(32).fill(3);
@@ -36,7 +38,7 @@ async function svmFixture() {
   };
 }
 
-test("init writes 0700/0600 keys, a closed 0444 policy, and the matching address", { skip: POSIX_MODES }, async () => {
+test("init writes 0700/0600 keys, a closed 0444 policy per profile, and the matching address", { skip: POSIX_MODES }, async () => {
   const { home, cleanup } = await makeHome();
   const x = join(home, "x402");
   try {
@@ -45,14 +47,18 @@ test("init writes 0700/0600 keys, a closed 0444 policy, and the matching address
     assert.equal(mode(x), 0o700);
     assert.equal(mode(join(x, "keys")), 0o700);
     assert.equal(mode(join(x, "keys", "evm.key")), 0o600);
+    assert.equal(mode(join(x, "mainnet")), 0o700);
+    assert.equal(mode(join(x, "testnet")), 0o700);
 
     const key = keyText(x, "evm.key");
     assert.match(key, /^0x[0-9a-f]{64}$/);
     assert.equal(info.evm, privateKeyToAccount(/** @type {`0x${string}`} */ (key)).address);
     assert.equal(info.svm, undefined);
 
-    assert.equal(mode(join(x, POLICY_FILE)), POLICY_MODE);
-    assert.deepEqual(loadPolicy(x), closedPolicy());
+    for (const profile of /** @type {("mainnet"|"testnet")[]} */ (["mainnet", "testnet"])) {
+      assert.equal(mode(policyPath(x, profile)), POLICY_MODE);
+      assert.deepEqual(loadPolicy(join(x, profile), profile), closedPolicy());
+    }
   } finally {
     await cleanup();
   }
@@ -71,6 +77,37 @@ test("a second init refuses without force and leaves the key alone", async () =>
   }
 });
 
+test("a plain init repairs a missing profile policy and never overwrites an existing one", async () => {
+  const { home, cleanup } = await makeHome();
+  const x = join(home, "x402");
+  try {
+    await initWallet(x, { networks: ["base-sepolia"] });
+    const key = keyText(x, "evm.key");
+
+    // A human widened the testnet policy; a repair must leave those caps alone.
+    chmodSync(policyPath(x, "testnet"), 0o600);
+    const widened = JSON.stringify({
+      maxPerRequest: "0.10",
+      dailyBudget: "1.00",
+      dailyCount: 10,
+      confirmAbove: "0.00",
+      allow: ["api.example.com"],
+    });
+    writeFileSync(policyPath(x, "testnet"), widened);
+    chmodSync(policyPath(x, "testnet"), POLICY_MODE);
+
+    rmSync(policyPath(x, "mainnet"));
+    const info = await initWallet(x, { networks: ["base-sepolia"] });
+
+    assert.deepEqual(loadPolicy(join(x, "mainnet"), "mainnet"), closedPolicy());
+    assert.equal(readFileSync(policyPath(x, "testnet"), "utf8"), widened);
+    assert.equal(keyText(x, "evm.key"), key, "repair must not replace keys");
+    assert.equal(info.evm, privateKeyToAccount(/** @type {`0x${string}`} */ (key)).address);
+  } finally {
+    await cleanup();
+  }
+});
+
 test("force backs up the old keys, writes a new one, and re-closes the policy", { skip: POSIX_MODES }, async () => {
   const { home, cleanup } = await makeHome();
   const x = join(home, "x402");
@@ -78,13 +115,13 @@ test("force backs up the old keys, writes a new one, and re-closes the policy", 
     await initWallet(x, { networks: ["base-sepolia"] });
     const oldKey = keyText(x, "evm.key");
 
-    // A human may have widened the policy by hand; --force must not keep it.
-    chmodSync(join(x, POLICY_FILE), 0o600);
+    // A human may have widened a policy by hand; --force must not keep it.
+    chmodSync(policyPath(x, "mainnet"), 0o600);
     writeFileSync(
-      join(x, POLICY_FILE),
+      policyPath(x, "mainnet"),
       JSON.stringify({ maxPerRequest: "10.00", dailyBudget: "10.00", dailyCount: 50, confirmAbove: "0.00", allow: ["api.example.com"] }),
     );
-    chmodSync(join(x, POLICY_FILE), POLICY_MODE); // force has to replace a real 0444 file
+    chmodSync(policyPath(x, "mainnet"), POLICY_MODE); // force has to replace a real 0444 file
 
     const res = await initWallet(x, { force: true, networks: ["base-sepolia"] });
     assert.ok(res.backup, "the backup path is returned so the CLI can print it");
@@ -97,8 +134,10 @@ test("force backs up the old keys, writes a new one, and re-closes the policy", 
     assert.notEqual(newKey, oldKey);
     assert.equal(res.evm, privateKeyToAccount(/** @type {`0x${string}`} */ (newKey)).address);
 
-    assert.deepEqual(loadPolicy(x), closedPolicy());
-    assert.equal(mode(join(x, POLICY_FILE)), POLICY_MODE);
+    for (const profile of /** @type {("mainnet"|"testnet")[]} */ (["mainnet", "testnet"])) {
+      assert.deepEqual(loadPolicy(join(x, profile), profile), closedPolicy());
+      assert.equal(mode(policyPath(x, profile)), POLICY_MODE);
+    }
   } finally {
     await cleanup();
   }

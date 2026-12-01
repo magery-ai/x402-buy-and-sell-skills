@@ -5,7 +5,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const FILES = ["bin", "src", "skills", "README.md", "LICENSE"];
+const FILES = ["bin", "src", "skills", "README.md", "CHANGELOG.md", "LICENSE"];
 const BINS = {
   "x402-buy": "bin/x402-buy.mjs",
   "x402-sell": "bin/x402-sell.mjs",
@@ -13,7 +13,7 @@ const BINS = {
 };
 const X402 = ["@x402/core", "@x402/evm", "@x402/express", "@x402/fetch", "@x402/mcp", "@x402/svm"];
 const X402_VERSION = "2.32.0";
-const RUNTIME = [...X402, "@modelcontextprotocol/sdk", "@scure/base", "@solana/kit", "express", "viem", "zod"];
+const RUNTIME = [...X402, "@modelcontextprotocol/sdk", "@scure/base", "@solana/kit", "@coinbase/cdp-sdk", "express", "viem", "zod"];
 const DEV = ["@types/express", "@types/node", "typescript"];
 const NO_SCRIPTS = ["preinstall", "install", "postinstall", "prepare", "prepack", "postpack"];
 const NO_FIELDS = ["optionalDependencies", "bundleDependencies", "bundledDependencies"];

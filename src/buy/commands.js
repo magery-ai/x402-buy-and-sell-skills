@@ -6,13 +6,15 @@
 // it does so under the same lock every pay holds, so a concurrent pay cannot
 // interleave with the resolution and double-spend the reservation.
 
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { formatUsdc } from "../shared/amount.js";
-import { POLICY_FILE, loadPolicy } from "../shared/policy.js";
-import { readRows, resolveRow, withLock } from "../shared/ledger.js";
+import { readRows } from "../shared/ledger.js";
+import { POLICY_FILE } from "../shared/policy.js";
+import { DEFAULT_PROFILE, PROFILE_NAMES, profileDir } from "../shared/profile.js";
 import { addresses, initWallet } from "./wallet.js";
 import { pay } from "./pay.js";
+import { policyLines } from "./status.js";
+import { resolve as resolveIn } from "./resolve.js";
 import { parseArgs, parseHeader, parseNetworks, UsageError } from "./args.js";
 
 /** @param {string} line */
@@ -59,7 +61,12 @@ export async function init(home, argv) {
   });
   if (info.evm !== undefined) out(`evm: ${info.evm}`);
   if (info.svm !== undefined) out(`svm: ${info.svm}`);
-  out(`policy: ${join(home, POLICY_FILE)} (closed: every cap is zero and no host is allowed)`);
+  // A repair only fills in a missing policy; do not call a kept one closed.
+  const written = new Set(info.policies ?? []);
+  for (const name of PROFILE_NAMES) {
+    const path = join(profileDir(home, name), POLICY_FILE);
+    out(`policy ${name}: ${path} ${written.has(path) ? "(closed: every cap is zero and no host is allowed)" : "(kept as written)"}`);
+  }
   if (info.backup !== undefined) out(`backup: ${info.backup}`);
   out("next: edit the policy outside the agent's reach, then fund the address");
 }
@@ -71,16 +78,7 @@ export async function status(home, argv) {
   const keys = await addresses(home);
   if (keys.evm !== undefined) out(`evm: ${keys.evm}`);
   if (keys.svm !== undefined) out(`svm: ${keys.svm}`);
-  const policyPath = join(home, POLICY_FILE);
-  if (!existsSync(policyPath)) {
-    out(`policy: missing (${policyPath}); run x402-buy init`);
-    return;
-  }
-  const p = loadPolicy(home);
-  out(
-    `policy: maxPerRequest ${formatUsdc(p.maxPerRequest)} USDC, dailyBudget ${formatUsdc(p.dailyBudget)} USDC, ` +
-      `dailyCount ${p.dailyCount}, confirmAbove ${formatUsdc(p.confirmAbove)} USDC, allow ${p.allow.length}`,
-  );
+  for (const line of policyLines(home)) out(line);
 }
 
 /** @param {string} home @param {string[]} argv */
@@ -90,6 +88,7 @@ export async function payCommand(home, argv) {
     data: "value",
     header: "multi",
     "idempotency-key": "value",
+    testnet: "flag",
   });
   const [url, ...extra] = positionals;
   if (url === undefined) throw new UsageError("pay needs a URL");
@@ -104,6 +103,7 @@ export async function payCommand(home, argv) {
   const result = await pay({
     url,
     home,
+    profile: opts.testnet === true ? "testnet" : DEFAULT_PROFILE,
     ...(data === undefined ? {} : { body: data }),
     ...(str(opts.method) === undefined ? {} : { method: str(opts.method) }),
     headers,
@@ -115,11 +115,12 @@ export async function payCommand(home, argv) {
 
 /** @param {string} home @param {string[]} argv */
 export async function receipts(home, argv) {
-  const { positionals, opts } = parseArgs(argv, { limit: "value" });
+  const { positionals, opts } = parseArgs(argv, { limit: "value", testnet: "flag" });
   noPositionals(positionals);
   const limit = opts.limit === undefined ? 20 : Number(opts.limit);
   if (!Number.isInteger(limit) || limit < 1) throw new UsageError("--limit needs a positive integer");
-  const rows = readRows(home);
+  const dir = profileDir(home, opts.testnet === true ? "testnet" : DEFAULT_PROFILE);
+  const rows = readRows(dir);
   if (rows.length === 0) {
     out("no receipts yet");
     return;
@@ -131,13 +132,5 @@ export async function receipts(home, argv) {
 
 /** @param {string} home @param {string[]} argv */
 export async function resolve(home, argv) {
-  const { positionals } = parseArgs(argv, {});
-  const [id, outcome, ...extra] = positionals;
-  if (id === undefined || (outcome !== "settled" && outcome !== "failed") || extra.length > 0) {
-    throw new UsageError("usage: x402-buy resolve <requestId> <settled|failed>");
-  }
-  // The lock makes "is it still unresolved?" and the resolution one step: two
-  // resolves cannot append one settled and one failed row for the same id.
-  await withLock(home, async () => resolveRow(home, id, outcome));
-  out(`resolved ${id} as ${outcome}`);
+  await resolveIn(home, argv, out);
 }

@@ -18,7 +18,7 @@ const SKIP = existsSync(SCRIPT) ? false : "publish.sh is workshop-only";
 
 const PRIVATE = /^(notes|requests|strategy)\/|^AGENTS\.md$|^scripts\/(gh-app-token\.mjs|publish\.sh)$|^\.superpowers\/|^assets\/README-final-draft\.md$/;
 const ALLOWED =
-  /^(bin|src|skills|tests|docs)\/|^assets\/(logo\.jpg|social-card\.jpg|demo\.gif|demo\.cast)$|^\.github\/workflows\/(ci|release)\.yml$|^\.gitignore$|^package(-lock)?\.json$|^tsconfig\.json$|^README\.md$|^LICENSE$|^scripts\/check-(size|package|install)\.mjs$/;
+  /^(bin|src|skills|tests|docs)\/|^assets\/(logo\.jpg|social-card\.jpg|demo\.gif|demo\.cast)$|^\.github\/workflows\/(ci|release)\.yml$|^\.gitignore$|^package(-lock)?\.json$|^tsconfig\.json$|^README\.md$|^CHANGELOG\.md$|^LICENSE$|^scripts\/check-(size|package|install)\.mjs$/;
 
 function scratch() {
   const dir = mkdtempSync(join(tmpdir(), "x402-publish-"));
@@ -64,6 +64,7 @@ function fakeSource(dir) {
     "tsconfig.json": "{}\n",
     ".gitignore": "node_modules/\n",
     "README.md": "# fake\n",
+    "CHANGELOG.md": "# fake changelog\n",
     LICENSE: "MIT\n",
     ".github/workflows/ci.yml": "name: ci\n",
     ".github/workflows/release.yml": "name: release\n",

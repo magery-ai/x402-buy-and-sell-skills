@@ -2,6 +2,8 @@
 // command, so an option a command does not implement is an error rather than a
 // silently ignored argument. Nothing here reads policy or the wallet.
 
+import { NETWORK_NAMES } from "./networks.js";
+
 export class UsageError extends Error {
   /** @param {string} message */
   constructor(message) {
@@ -58,18 +60,20 @@ export function parseHeader(raw) {
 }
 
 /**
- * `--networks base-sepolia,solana-devnet`, defaulting to the one chain v0.1
- * creates without asking. An unknown name is refused here, before a key exists.
+ * `--networks base,solana,base-sepolia,solana-devnet`, defaulting to mainnet
+ * Base. An unknown name is refused here, before a key exists.
  * @param {unknown} raw
- * @returns {("base-sepolia" | "solana-devnet")[]}
+ * @returns {import("./networks.js").NetworkName[]}
  */
 export function parseNetworks(raw) {
-  const names = raw === undefined || raw === true ? ["base-sepolia"] : String(raw).split(",");
-  /** @type {("base-sepolia" | "solana-devnet")[]} */
+  const names = raw === undefined || raw === true ? ["base"] : String(raw).split(",");
+  /** @type {import("./networks.js").NetworkName[]} */
   const out = [];
   for (const name of names.map((n) => n.trim())) {
-    if (name !== "base-sepolia" && name !== "solana-devnet") throw new UsageError(`unknown network ${JSON.stringify(name)} (base-sepolia, solana-devnet)`);
-    if (!out.includes(name)) out.push(name);
+    if (!NETWORK_NAMES.includes(/** @type {any} */ (name))) {
+      throw new UsageError(`unknown network ${JSON.stringify(name)} (${NETWORK_NAMES.join(", ")})`);
+    }
+    if (!out.includes(/** @type {any} */ (name))) out.push(/** @type {any} */ (name));
   }
   if (out.length === 0) throw new UsageError("--networks needs at least one network");
   return out;

@@ -4,6 +4,7 @@
 // Kept out of guard.js only to hold both files inside the audit limit.
 
 import { formatUsdc, parseUsdc } from "../shared/amount.js";
+import { isTTY, readLine } from "../shared/tty.js";
 
 /** @typedef {import("../shared/types.js").Micro} Micro */
 
@@ -15,7 +16,7 @@ import { formatUsdc, parseUsdc } from "../shared/amount.js";
  * @returns {Promise<boolean>}
  */
 export async function ttyConfirm(amount, host, payTo, network, path = "", input = process.stdin) {
-  if (!input.isTTY) return false;
+  if (!isTTY(input)) return false;
   process.stderr.write(
     `\nPay ${formatUsdc(amount)} USDC on ${network}\nto ${payTo}\nfor ${host}${path}\nType the amount to approve: `,
   );
@@ -24,28 +25,4 @@ export async function ttyConfirm(amount, host, payTo, network, path = "", input 
   } catch {
     return false;
   }
-}
-
-/**
- * One line, then stop: the terminal owns editing and echo, we only need the
- * answer. A closed stdin resolves with whatever was typed, which the parse
- * rejects.
- * @param {NodeJS.ReadStream} input @returns {Promise<string>}
- */
-function readLine(input) {
-  return new Promise((resolve) => {
-    let buf = "";
-    /** @param {unknown} chunk */
-    const onData = (chunk) => {
-      buf += String(chunk);
-      const end = buf.indexOf("\n");
-      if (end === -1) return;
-      input.off("data", onData);
-      input.pause();
-      resolve(buf.slice(0, end));
-    };
-    input.on("data", onData);
-    input.once("end", () => resolve(buf));
-    input.resume();
-  });
 }

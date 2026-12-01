@@ -83,9 +83,10 @@ function samePayTo(pin, got) {
  * @param {AllowEntry[]} allow
  * @param {URL} url
  * @param {string} payTo the address the 402 asks us to pay
+ * @param {string} [network] the resolved network name; entries pinned to another one do not match
  * @returns {AllowEntry}
  */
-export function selectAllowEntry(allow, url, payTo) {
+export function selectAllowEntry(allow, url, payTo, network) {
   // Credentials in a paid URL resolve to the allowlisted host while sending
   // that host the userinfo. Not a host mismatch, but not something to pay.
   if (url.username !== "" || url.password !== "") {
@@ -96,8 +97,12 @@ export function selectAllowEntry(allow, url, payTo) {
     throw new HostDenied("scheme", `${url.protocol}// is not allowed (https only, loopback may use http)`);
   }
   const target = normalizeHost(url);
-  const hostMatches = allow.filter((e) => canonEntry(e.host, url.protocol) === target);
-  if (hostMatches.length === 0) throw new HostDenied("host", `${target} is not in the allowlist`);
+  // An entry without a network is a v0.1 testnet entry and matches either
+  // testnet network; a tagged entry matches only that network. With no
+  // requested network only untagged entries match, which is the safe reading.
+  const netMatches = (/** @type {AllowEntry} */ e) => e.network === undefined || e.network === network;
+  const hostMatches = allow.filter((e) => canonEntry(e.host, url.protocol) === target && netMatches(e));
+  if (hostMatches.length === 0) throw new HostDenied("host", `${target} is not in the allowlist for this network`);
   // A pin is binding even if the same host is also listed loose: otherwise
   // appending "api.example.com" would silently disable the pin.
   const pinned = hostMatches.filter((e) => e.payTo !== undefined);

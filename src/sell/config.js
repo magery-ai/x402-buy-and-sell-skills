@@ -1,16 +1,16 @@
 // The seller config: exactly five top-level keys, and a typo is
 // an error, never a default. `target` is a loopback URL, a public URL with
 // recorded consent, or an argv command; nothing else is configurable.
-// Copied verbatim into paid-api/, so it imports only ./solana.js and pins.
+// Copied verbatim into paid-api/, so it imports only ./networks.js and pins.
 
 import { readFileSync } from "node:fs";
 import { isAddress } from "viem";
-import { ataExists, DEFAULT_RPC, deriveAta, USDC_MINT } from "./solana.js";
+import { SELL_NETWORKS, SELL_NETWORK_NAMES } from "./networks.js";
 
 /** @typedef {{ type: "url", url: string, allowPublic?: boolean } | { type: "cmd", argv: string[] }} SellTarget */
 /**
  * @typedef {{
- *   price: string, payTo: string, network: "base-sepolia" | "solana-devnet",
+ *   price: string, payTo: string, network: import("./networks.js").SellNetwork,
  *   description?: string, target: SellTarget
  * }} SellConfig
  */
@@ -22,7 +22,6 @@ export class SellConfigError extends Error {
     this.name = "SellConfigError";
   }
 }
-const NETWORKS = ["base-sepolia", "solana-devnet"];
 const KEYS = new Set(["price", "payTo", "network", "description", "target"]);
 /** @type {Record<"url" | "cmd", Set<string>>} */
 const TARGET_KEYS = { url: new Set(["type", "url", "allowPublic"]), cmd: new Set(["type", "argv"]) };
@@ -93,8 +92,11 @@ export function parseSellConfig(value, where = "config") {
   const payTo = value.payTo;
   if (typeof payTo !== "string" || payTo === "") throw new SellConfigError(`${where}: payTo must be a non-empty string`);
   const network = value.network;
-  if (network !== "base-sepolia" && network !== "solana-devnet") throw new SellConfigError(`${where}: network must be one of ${NETWORKS.join(", ")}`);
-  if (network === "base-sepolia" && !isAddress(payTo, { strict: true })) {
+  if (typeof network !== "string" || !SELL_NETWORK_NAMES.includes(/** @type {any} */ (network))) {
+    throw new SellConfigError(`${where}: network must be one of ${SELL_NETWORK_NAMES.join(", ")}`);
+  }
+  const sellNetwork = /** @type {import("./networks.js").SellNetwork} */ (network);
+  if (SELL_NETWORKS[sellNetwork].caip2.startsWith("eip155:") && !isAddress(payTo, { strict: true })) {
     throw new SellConfigError(`${where}: payTo ${payTo} is not a checksummed EIP-55 address`);
   }
   const description = value.description;
@@ -103,31 +105,10 @@ export function parseSellConfig(value, where = "config") {
   return {
     price: /** @type {string} */ (price),
     payTo,
-    network,
+    network: sellNetwork,
     ...(description === undefined ? {} : { description }),
     target: parseTarget(value.target, where),
   };
-}
-
-/**
- * The network-dependent checks: a Solana owner must be able to receive USDC.
- * `probe` exists so a test can answer without an RPC.
- * @param {SellConfig} c
- * @param {(owner: string, mint: string) => Promise<boolean>} [probe]
- * @returns {Promise<void>}
- */
-export async function validateSellConfig(c, probe) {
-  const config = parseSellConfig(c);
-  if (config.network !== "solana-devnet") return;
-  /** @type {string} */
-  let ata;
-  try {
-    ata = await deriveAta(config.payTo, USDC_MINT);
-  } catch {
-    throw new SellConfigError(`config: payTo ${config.payTo} is not a base58-encoded 32-byte Solana address`);
-  }
-  const exists = probe === undefined ? await ataExists(DEFAULT_RPC, ata) : await probe(config.payTo, USDC_MINT);
-  if (!exists) throw new SellConfigError(`config: the USDC token account ${ata} for ${config.payTo} does not exist; create it for ~0.002 SOL, then rerun`);
 }
 
 /** @param {string} path @returns {SellConfig} */

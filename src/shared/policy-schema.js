@@ -4,32 +4,30 @@
 // Closed by default and strict about shape: a policy the user did not mean to
 // write must fail loudly, because the alternative is spending under limits
 // they believe they set.
+//
+// Allow-entry parsing (host, payTo pin, network) lives in allow.js; the two
+// modules share one error class from policy-error.js so neither imports the
+// other in a cycle.
 
-import { base58 } from "@scure/base";
-import { isAddress } from "viem";
 import { AmountError, parseUsdc } from "./amount.js";
+import { parseAllowEntry } from "./allow.js";
+import { PolicyError } from "./policy-error.js";
 
 /** @typedef {import("./types.js").Policy} Policy */
-/** @typedef {import("./types.js").AllowEntry} AllowEntry */
 /** @typedef {import("./types.js").Micro} Micro */
+
+export { PolicyError };
 
 const KEYS = ["maxPerRequest", "dailyBudget", "dailyCount", "confirmAbove", "allow"];
 const AMOUNTS = ["maxPerRequest", "dailyBudget", "confirmAbove"];
 
-export class PolicyError extends Error {
-  /** @param {string} message */
-  constructor(message) {
-    super(message);
-    this.name = "PolicyError";
-  }
-}
-
 /**
  * @param {string} path where the text came from, for the message
  * @param {string} text
+ * @param {"mainnet"|"testnet"} profile which profile the policy will govern
  * @returns {Policy}
  */
-export function parsePolicy(path, text) {
+export function parsePolicy(path, text, profile) {
   /** @type {any} */
   let raw;
   try {
@@ -70,75 +68,6 @@ export function parsePolicy(path, text) {
     dailyBudget: amounts.dailyBudget,
     dailyCount: raw.dailyCount,
     confirmAbove: amounts.confirmAbove,
-    allow: raw.allow.map((/** @type {unknown} */ e, /** @type {number} */ i) => allowEntry(path, i, e)),
+    allow: raw.allow.map((/** @type {unknown} */ e, /** @type {number} */ i) => parseAllowEntry(path, i, profile, e)),
   };
-}
-
-/**
- * @param {string} path
- * @param {number} i
- * @param {unknown} e
- * @returns {AllowEntry}
- */
-function allowEntry(path, i, e) {
-  const where = `${path}: allow[${i}]`;
-  if (typeof e === "string") return { host: checkHost(where, e) };
-  if (e === null || typeof e !== "object" || Array.isArray(e)) {
-    throw new PolicyError(`${where} must be a host string or {host, payTo}`);
-  }
-  const { host, payTo, ...rest } = /** @type {Record<string, unknown>} */ (e);
-  const extra = Object.keys(rest);
-  if (extra.length) throw new PolicyError(`${where} has unknown key(s) ${extra.join(", ")}`);
-  if (typeof host !== "string") throw new PolicyError(`${where}.host must be a string`);
-  checkHost(where, host);
-  if (payTo !== undefined) checkPayTo(where, payTo);
-  return payTo === undefined ? { host } : { host, payTo: /** @type {string} */ (payTo) };
-}
-
-/**
- * A host is a host, not a URL: no scheme, path, userinfo, query or whitespace.
- * Case, trailing dot and explicit port are accepted here and normalized at
- * comparison time, so validation and matching cannot disagree
- * about which entries are legal.
- * @param {string} where
- * @param {string} host
- * @returns {string}
- */
-function checkHost(where, host) {
-  if (host === "" || /[\s/?#@\\]/.test(host)) throw new PolicyError(`${where}: ${JSON.stringify(host)} is not a bare host`);
-  /** @type {URL} */
-  let url;
-  try {
-    url = new URL(`https://${host}`);
-  } catch {
-    throw new PolicyError(`${where}: ${JSON.stringify(host)} is not a valid host`);
-  }
-  if (url.pathname !== "/" || url.search !== "" || url.hash !== "" || url.username !== "" || url.password !== "") {
-    throw new PolicyError(`${where}: ${JSON.stringify(host)} is not a bare host`);
-  }
-  return host;
-}
-
-/**
- * EVM pins must pass their EIP-55 checksum; anything else must be a 32-byte
- * base58 key. A pin that cannot match is loud now rather than a silent deny
- * after a payment attempt.
- * @param {string} where
- * @param {unknown} payTo
- * @returns {void}
- */
-function checkPayTo(where, payTo) {
-  if (typeof payTo !== "string") throw new PolicyError(`${where}.payTo must be a string`);
-  if (payTo.startsWith("0x")) {
-    if (!isAddress(payTo)) throw new PolicyError(`${where}.payTo is not a valid EVM address`);
-    return;
-  }
-  /** @type {Uint8Array} */
-  let bytes;
-  try {
-    bytes = base58.decode(payTo);
-  } catch {
-    throw new PolicyError(`${where}.payTo is not valid base58`);
-  }
-  if (bytes.length !== 32) throw new PolicyError(`${where}.payTo must be a 32-byte base58 public key`);
 }

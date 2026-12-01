@@ -7,12 +7,14 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadSellConfig, validateSellConfig } from "../../src/sell/config.js";
+import { loadSellConfig } from "../../src/sell/config.js";
 import { deriveAta } from "../../src/sell/solana.js";
+import { validateSellConfig } from "../../src/sell/validate.js";
 
 const PAY_TO = "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed";
 const SOL_PAY_TO = "5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1";
 const SOL_USDC_MINT = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
+const SOL_MAINNET_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 
 /** @param {Record<string, unknown>} [over] @returns {Record<string, unknown>} */
 function base(over = {}) {
@@ -92,8 +94,41 @@ test("payTo must pass the EIP-55 checksum", () => {
   rejects(base({ payTo: "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAeD" }), /checksum|EIP-55/);
 });
 
-test("an unknown network names the two testnets", () => {
-  rejects(base({ network: "base" }), /base-sepolia.*solana-devnet/);
+test("an unknown network names all four names", () => {
+  rejects(base({ network: "ethereum" }), /base, solana, base-sepolia, solana-devnet/);
+});
+
+test("mainnet network names load, and the EVM one never probes a chain", async () => {
+  const evm = write(base({ network: "base" }));
+  const svm = write(base({ payTo: SOL_PAY_TO, network: "solana" }));
+  try {
+    assert.equal(loadSellConfig(evm.path).network, "base");
+    assert.equal(loadSellConfig(svm.path).network, "solana");
+    let probed = false;
+    await validateSellConfig(loadSellConfig(evm.path), async () => {
+      probed = true;
+      return true;
+    });
+    assert.equal(probed, false, "an EVM network has no ATA to check");
+  } finally {
+    evm.cleanup();
+    svm.cleanup();
+  }
+});
+
+test("Solana mainnet probes the mainnet USDC mint", async () => {
+  const f = write(base({ payTo: SOL_PAY_TO, network: "solana" }));
+  try {
+    /** @type {string | null} */
+    let seen = null;
+    await validateSellConfig(loadSellConfig(f.path), async (_owner, mint) => {
+      seen = mint;
+      return true;
+    });
+    assert.equal(seen, SOL_MAINNET_MINT);
+  } finally {
+    f.cleanup();
+  }
 });
 
 test("description is plain text, capped at 200 characters", () => {
@@ -114,25 +149,30 @@ test("a public target needs recorded consent, and only a URL has that field", ()
 });
 
 test("a Solana payTo must be base58 and its derived USDC ATA must exist", async () => {
-  const bad = write(base({ payTo: "not-base58!", network: "solana-devnet" }));
-  const sol = write(base({ payTo: SOL_PAY_TO, network: "solana-devnet" }));
-  try {
-    await assert.rejects(validateSellConfig(loadSellConfig(bad.path), async () => true), /base58/);
+  for (const [network, mint] of [
+    ["solana-devnet", SOL_USDC_MINT],
+    ["solana", SOL_MAINNET_MINT],
+  ]) {
+    const bad = write(base({ payTo: "not-base58!", network }));
+    const sol = write(base({ payTo: SOL_PAY_TO, network }));
+    try {
+      await assert.rejects(validateSellConfig(loadSellConfig(bad.path), async () => true), /base58/);
 
-    const c = loadSellConfig(sol.path);
-    const ata = await deriveAta(SOL_PAY_TO, SOL_USDC_MINT);
-    await assert.rejects(
-      validateSellConfig(c, async () => false),
-      (e) => {
-        assert.match(String(e), new RegExp(ata));
-        assert.match(String(e), /0\.002 SOL/);
-        return true;
-      },
-    );
-    await validateSellConfig(c, async () => true);
-  } finally {
-    bad.cleanup();
-    sol.cleanup();
+      const c = loadSellConfig(sol.path);
+      const ata = await deriveAta(SOL_PAY_TO, mint);
+      await assert.rejects(
+        validateSellConfig(c, async () => false),
+        (e) => {
+          assert.match(String(e), new RegExp(ata));
+          assert.match(String(e), /0\.002 SOL/);
+          return true;
+        },
+      );
+      await validateSellConfig(c, async () => true);
+    } finally {
+      bad.cleanup();
+      sol.cleanup();
+    }
   }
 });
 

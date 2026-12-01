@@ -6,18 +6,20 @@
 import { loadSellConfig, SellConfigError } from "./config.js";
 import { main as mcpMain } from "./mcp.js";
 import { main as serverMain } from "./server.js";
-import { wrap } from "./wrap.js";
+import { WrapApprovalDenied, wrap } from "./wrap.js";
+import { acceptRealMoneyFlag, confirmWrap } from "./wrap-confirm.js";
 
 const USAGE = `Usage: x402-sell <command> [options]
 
 Commands:
   wrap (--target-url <url> | --target-cmd '<json argv>') --price <usd> --pay-to <addr>
-       --network base-sepolia|solana-devnet [--out <dir>] [--description <text>]
-       [--allow-public-target]
+       --network base|solana|base-sepolia|solana-devnet [--out <dir>] [--description <text>]
+       [--allow-public-target] [--accept-real-money]
   run  --config x402.sell.json
   mcp  --config x402.sell.json
 
-Exit codes: 0 clean shutdown, 1 startup failure, 5 invalid config or arguments.
+Exit codes: 0 clean shutdown, 1 startup failure, 3 real-money consent denied,
+5 invalid config or arguments.
 `;
 
 /** @param {unknown} e @returns {string} */
@@ -75,21 +77,25 @@ function argvArgument(raw) {
 async function wrapCommand(argv) {
   const { opts, flags } = parse(argv, {
     values: ["target-url", "target-cmd", "price", "pay-to", "network", "out", "description"],
-    flags: ["allow-public-target"],
+    flags: ["allow-public-target", "accept-real-money"],
   });
   const url = opts.get("target-url");
   const cmd = opts.get("target-cmd");
   if ((url === undefined) === (cmd === undefined)) throw new Error("wrap needs exactly one of --target-url and --target-cmd");
   /** @type {import("./config.js").SellConfig["target"]} */
   const target = url !== undefined ? { type: "url", url } : { type: "cmd", argv: argvArgument(/** @type {string} */ (cmd)) };
+  const network = need(opts, "network");
+  const acceptRealMoney = flags.has("accept-real-money") ? acceptRealMoneyFlag(network, opts.get("price"), opts.get("pay-to")) : false;
   const result = await wrap({
     target,
     price: need(opts, "price"),
     payTo: need(opts, "pay-to"),
-    network: need(opts, "network"),
+    network,
     out: opts.get("out"),
     description: opts.get("description"),
     allowPublicTarget: flags.has("allow-public-target"),
+    acceptRealMoney,
+    confirm: (price, net) => confirmWrap(price, net, { payTo: need(opts, "pay-to"), target }),
   });
   process.stdout.write(`wrote ${result.dir}\n`);
   for (const name of result.files) process.stdout.write(`  ${name}\n`);
@@ -136,6 +142,7 @@ export async function runSellCli(argv) {
     }
   } catch (e) {
     process.stderr.write(`x402-sell: ${msg(e)}\n`);
+    if (e instanceof WrapApprovalDenied) return 3;
     // A launch that got past argument/config validation failed to start: 1.
     const startup = command === "run" || command === "mcp";
     return startup && !(e instanceof SellConfigError) ? 1 : 5;

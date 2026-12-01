@@ -11,13 +11,15 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { normalizeHost } from "../shared/hosts.js";
 import { POLICY_FILE, PolicyError, loadPolicy } from "../shared/policy.js";
+import { DEFAULT_PROFILE, assertNoLegacyLayout, profileDir } from "../shared/profile.js";
 import { appendRow, bodyHash, findByIdempotency, findReplay, readRows, requestId, withLock } from "../shared/ledger.js";
 import { loadWallets } from "./wallet.js";
-import { NETWORKS } from "./pay-offer.js";
+import { NETWORKS, labelOf } from "./networks.js";
 import { OutcomeUnknown, RemoteFailed } from "./pay-errors.js";
 import { ApprovalDenied, guard, ttyConfirm } from "./guard.js";
 import { replay, rowOf, saveBody, signedRow } from "./pay-record.js";
-import { probe, readAndSelect, sendPaid } from "./pay-send.js";
+import { probe, readAndSelect } from "./pay-select.js";
+import { sendPaid } from "./pay-send.js";
 
 export { NETWORKS, OutcomeUnknown, RemoteFailed };
 
@@ -27,7 +29,8 @@ export { NETWORKS, OutcomeUnknown, RemoteFailed };
  * @typedef {{
  *   url: string, method?: string, body?: string,
  *   headers?: Record<string, string>, idempotencyKey?: string,
- *   home?: string, now?: () => Date,
+ *   home?: string, profile?: import("../shared/profile.js").ProfileName,
+ *   now?: () => Date,
  *   timeouts?: { probeMs?: number, paidMs?: number },
  *   confirm?: (amount: bigint) => Promise<boolean>
  * }} PayOptions
@@ -42,6 +45,8 @@ const KNOWN = new Set(["settled", "unknown", "resolved-settled"]);
 /** @param {PayOptions} opts @returns {Promise<PayResult>} */
 export async function pay(opts) {
   const home = opts.home ?? join(homedir(), ".x402");
+  const profile = opts.profile ?? DEFAULT_PROFILE;
+  const dir = profileDir(home, profile);
   const now = opts.now ?? (() => new Date());
   const method = (opts.method ?? "GET").toUpperCase();
   const url = new URL(opts.url);
@@ -56,32 +61,34 @@ export async function pay(opts) {
   });
 
   // A missing policy or key is a setup problem the owner fixes, not a denial.
-  if (!existsSync(join(home, POLICY_FILE))) throw new Error(`no policy at ${join(home, POLICY_FILE)}; run x402-buy init`);
-  const policy = loadPolicy(home);
+  assertNoLegacyLayout(home);
+  if (!existsSync(join(dir, POLICY_FILE))) throw new Error(`no ${profile} policy at ${join(dir, POLICY_FILE)}; run x402-buy init`);
+  const policy = loadPolicy(dir, profile);
   const wallets = await loadWallets(home);
+  const ctx = { policy, url, profile };
 
-  return withLock(home, async () => {
+  return withLock(dir, async () => {
     /** A denial is recorded where it was decided, then rethrown. @param {unknown} e @returns {PolicyError} */
     const deny = (e) => {
-      appendRow(home, rowOf(scope, now(), "denied"));
+      appendRow(dir, rowOf(scope, now(), "denied"));
       return e instanceof PolicyError ? e : new PolicyError(`denied: the seller's offer could not be read (${msg(e)})`);
     };
 
     // The retry guard and the caller's idempotency key are checked before the
     // probe: a replay must not even ask the seller again.
-    const rows = readRows(home);
+    const rows = readRows(dir);
     const known =
       scope.idempotencyKey === ""
         ? findReplay(rows, scope.requestId, now())
         : findByIdempotency(rows, { host, method, path, bodyHash: hash, key: scope.idempotencyKey }, now());
-    if (known !== undefined && KNOWN.has(known.status)) return replay(home, known);
+    if (known !== undefined && KNOWN.has(known.status)) return replay(dir, known);
 
     // One gate object per call, built from the requirements being checked: the
     // prompt must show the payTo the hook is about to sign, never the probe's.
     /** @param {any} requirements @param {"preflight" | "hook"} surface */
     const gate = (requirements, surface) => ({
-      policy, rows, now: now(), url, surface,
-      confirm: opts.confirm ?? ((amount) => ttyConfirm(amount, host, requirements.payTo, requirements.network, path)),
+      policy, rows, now: now(), url, surface, profile,
+      confirm: opts.confirm ?? ((amount) => ttyConfirm(amount, host, requirements.payTo, labelOf(requirements.network), path)),
     });
 
     const init = { method, body: opts.body, headers: opts.headers };
@@ -91,19 +98,19 @@ export async function pay(opts) {
     /** @type {any} */
     let accept;
     try {
-      accept = await readAndSelect(res);
+      accept = await readAndSelect(res, ctx);
       await guard(accept, gate(accept, "preflight"));
     } catch (e) {
       throw deny(e);
     }
 
     const sent = await sendPaid({
-      url, ...init, accept, wallets, paidMs, now,
+      url, ...init, accept, wallets, paidMs, now, ctx,
       beforePayment: (requirements) => guard(requirements, gate(requirements, "hook")),
     });
     if (sent.error !== undefined) {
       if (sent.hookError instanceof ApprovalDenied) {
-        appendRow(home, rowOf(scope, now(), "aborted"));
+        appendRow(dir, rowOf(scope, now(), "aborted"));
         throw sent.hookError;
       }
       if (sent.hookError instanceof PolicyError) throw deny(sent.hookError);
@@ -112,7 +119,7 @@ export async function pay(opts) {
         if (sent.error instanceof PolicyError) throw deny(sent.error);
         throw sent.error;
       }
-      appendRow(home, signedRow(scope, sent.signed, "unknown"));
+      appendRow(dir, signedRow(scope, sent.signed, "unknown"));
       throw new OutcomeUnknown(`payment outcome unknown: ${msg(sent.error)}; run x402-buy resolve ${scope.requestId}`);
     }
 
@@ -122,16 +129,16 @@ export async function pay(opts) {
     if (s === null) return { status: sent.status, body: sent.body, paid: false, replay: false };
 
     if (sent.settle.status !== "settled") {
-      appendRow(home, signedRow(scope, s, "unknown"));
+      appendRow(dir, signedRow(scope, s, "unknown"));
       throw new OutcomeUnknown(
         `payment outcome unknown: the rail reported ${sent.settle.status}; run x402-buy resolve ${scope.requestId}`,
         { status: sent.status, body: sent.body },
       );
     }
-    appendRow(home, signedRow(scope, s, "settled", sent.settle.tx));
+    appendRow(dir, signedRow(scope, s, "settled", sent.settle.tx));
     if (sent.status < 200 || sent.status > 299) throw new RemoteFailed(sent.status, sent.body, sent.settle.tx);
 
-    saveBody(home, scope, now(), sent.body);
+    saveBody(dir, scope, now(), sent.body);
     return {
       status: sent.status,
       body: sent.body,

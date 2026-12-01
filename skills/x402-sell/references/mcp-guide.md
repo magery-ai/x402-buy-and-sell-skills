@@ -40,8 +40,13 @@ HTTP server apply.
 - **stdout is the protocol.** Do not print logs, banners or debug output to
   stdout; use stderr. A stray line breaks the JSON-RPC stream.
 - The same `x402.sell.json`, `allowPublic` consent and startup validation
-  apply. A bad config exits `5`; a startup failure exits `1`.
+  apply. A bad config exits `5`; a startup failure exits `1`. A mainnet wrap
+  needs a typed price or `--accept-real-money`; a mainnet start needs the CDP
+  credentials in `~/.x402/facilitator.json` (mode `0600`).
 - A settled call appends one line to `sales.jsonl` in the working directory.
 - The client must support x402 MCP payment metadata. A client that cannot pay
   receives the challenge and no target call.
-- Testnet only: Base Sepolia or Solana Devnet, USDC, `exact`.
+- Networks: Base and Solana mainnet, Base Sepolia and Solana Devnet, USDC,
+  `exact`. Testnet uses x402.org; mainnet uses Coinbase CDP.
+  `X402_RPC_URL` is transport only — the network and asset come from the
+  config's network.

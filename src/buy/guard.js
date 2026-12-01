@@ -10,7 +10,8 @@ import { formatUsdc } from "../shared/amount.js";
 import { selectAllowEntry } from "../shared/hosts.js";
 import { PolicyError } from "../shared/policy.js";
 import { dayTotals } from "../shared/ledger.js";
-import { NETWORKS, microOf, networkName } from "./pay-offer.js";
+import { NETWORKS, networkName, profileMismatch, profileOfNetwork } from "./networks.js";
+import { microOf } from "./pay-offer.js";
 
 /** @typedef {import("../shared/types.js").Policy} Policy */
 /** @typedef {import("../shared/types.js").LedgerRow} LedgerRow */
@@ -45,6 +46,7 @@ const MAX_TIMEOUT_SECONDS = 300;
 /**
  * @typedef {{
  *   policy: Policy, rows: LedgerRow[], now: Date, url: URL,
+ *   profile: "mainnet"|"testnet",
  *   confirm: (amount: Micro) => Promise<boolean>,
  *   surface?: "preflight" | "hook"
  * }} GuardCtx
@@ -58,19 +60,25 @@ const MAX_TIMEOUT_SECONDS = 300;
 export async function guard(requirements, ctx) {
   const { policy, rows, now, url } = ctx;
 
-  // Shape. selectAllowEntry throws HostDenied (host, payTo pin, scheme,
-  // userinfo), which is already a PolicyError with a reason.
+  // Shape. Resolve the network first: the profile invariant and the allow
+  // entry both need it. selectAllowEntry throws HostDenied (host, payTo pin,
+  // scheme, userinfo), which is already a PolicyError with a reason.
   if (typeof requirements !== "object" || requirements === null) {
     throw new PolicyDenied("offer", "denied: the paid response offers no payment requirements");
   }
   if (typeof requirements.payTo !== "string" || requirements.payTo === "") {
     throw new PolicyDenied("payTo", "denied: the offer has no payTo");
   }
-  selectAllowEntry(policy.allow, url, requirements.payTo);
   const name = typeof requirements.network === "string" ? networkName(requirements.network) : undefined;
   if (name === undefined) {
     throw new PolicyDenied("network", `denied: network ${String(requirements.network)} is not one this client pays on`);
   }
+  // The command picked the profile; the 402 can only narrow within it. This is
+  // the invariant that makes a testnet signature impossible under mainnet.
+  if (profileOfNetwork(name) !== ctx.profile) {
+    throw new PolicyDenied("network", `denied: ${profileMismatch(name, ctx.profile)}`);
+  }
+  selectAllowEntry(policy.allow, url, requirements.payTo, name);
   if (requirements.scheme !== "exact") {
     throw new PolicyDenied("scheme", `denied: scheme ${String(requirements.scheme)} is not exact`);
   }

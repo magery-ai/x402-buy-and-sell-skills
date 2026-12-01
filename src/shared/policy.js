@@ -41,19 +41,27 @@ export function policyToJson(p) {
     dailyBudget: formatUsdc(p.dailyBudget),
     dailyCount: p.dailyCount,
     confirmAbove: formatUsdc(p.confirmAbove),
-    allow: p.allow.map((a) => (a.payTo === undefined ? a.host : { host: a.host, payTo: a.payTo })),
+    allow: p.allow.map((a) => {
+      if (a.payTo === undefined && a.network === undefined) return a.host;
+      return {
+        host: a.host,
+        ...(a.payTo === undefined ? {} : { payTo: a.payTo }),
+        ...(a.network === undefined ? {} : { network: a.network }),
+      };
+    }),
   };
   return `${JSON.stringify(out, null, 2)}\n`;
 }
 
 /**
  * Missing, unreadable or unparsable policy = deny everything, with a message
- * the user can act on.
- * @param {string} home
+ * the user can act on. `dir` is a profile directory, not the x402 home.
+ * @param {string} dir
+ * @param {"mainnet"|"testnet"} profile
  * @returns {Policy}
  */
-export function loadPolicy(home) {
-  const path = join(home, POLICY_FILE);
+export function loadPolicy(dir, profile) {
+  const path = join(dir, POLICY_FILE);
   /** @type {string} */
   let text;
   try {
@@ -62,5 +70,5 @@ export function loadPolicy(home) {
     if (/** @type {NodeJS.ErrnoException} */ (e).code === "ENOENT") throw new PolicyError(`policy missing: ${path}`);
     throw new PolicyError(`${path}: unreadable (${e instanceof Error ? e.message : String(e)})`);
   }
-  return parsePolicy(path, text);
+  return parsePolicy(path, text, profile);
 }

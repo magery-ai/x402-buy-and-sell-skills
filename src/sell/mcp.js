@@ -7,53 +7,31 @@ import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { createPaymentWrapper } from "@x402/mcp";
-import { HTTPFacilitatorClient, x402ResourceServer } from "@x402/core/server";
-import { ExactEvmScheme } from "@x402/evm/exact/server";
-import { ExactSvmScheme } from "@x402/svm/exact/server";
+import { x402ResourceServer } from "@x402/core/server";
 import { z } from "zod";
-import { loadSellConfig, SellConfigError, validateSellConfig } from "./config.js";
+import { loadSellConfig, SellConfigError } from "./config.js";
+import { facilitatorFor, facilitatorSpec } from "./cdp.js";
 import { forwardTarget } from "./forward.js";
+import { SELL_NETWORKS, serverSchemeFor } from "./networks.js";
+import { validateSellConfig } from "./validate.js";
 
 /** @typedef {import("./config.js").SellConfig} SellConfig */
 
-const DEFAULT_FACILITATOR = "https://x402.org/facilitator";
 const TOOL = "fetch_target";
-/** @type {Record<SellConfig["network"], { caip2: `${string}:${string}`, scheme: () => import("@x402/core/types").SchemeNetworkServer }>} */
-const NETWORKS = {
-  "base-sepolia": { caip2: "eip155:84532", scheme: () => new ExactEvmScheme() },
-  "solana-devnet": { caip2: "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", scheme: () => new ExactSvmScheme() },
-};
 
 /** @param {unknown} e @returns {string} */
 const msg = (e) => (e instanceof Error ? e.message : String(e));
 
-/** The facilitator is fixed for v0.1; the env override lets a test answer
- * verify/settle without a chain. An invalid URL is a config error. */
-function facilitatorUrl() {
-  const raw = process.env.X402_FACILITATOR_URL ?? DEFAULT_FACILITATOR;
-  /** @type {URL} */
-  let url;
-  try {
-    url = new URL(raw);
-  } catch {
-    throw new SellConfigError("X402_FACILITATOR_URL is not a URL");
-  }
-  if (url.protocol !== "http:" && url.protocol !== "https:") throw new SellConfigError("X402_FACILITATOR_URL must be http(s)");
-  return url.toString().replace(/\/$/, "");
-}
-
 /** @param {SellConfig} config @returns {Promise<void>} */
 export async function main(config) {
   await validateSellConfig(config);
-  const network = NETWORKS[config.network];
-  const resourceServer = new x402ResourceServer(new HTTPFacilitatorClient({ url: facilitatorUrl() })).register(
-    network.caip2,
-    network.scheme(),
-  );
+  const caip2 = SELL_NETWORKS[config.network].caip2;
+  const spec = facilitatorSpec({ network: config.network, env: process.env });
+  const resourceServer = new x402ResourceServer(await facilitatorFor(spec)).register(caip2, serverSchemeFor(config.network));
   await resourceServer.initialize();
   const accepts = await resourceServer.buildPaymentRequirements({
     scheme: "exact",
-    network: network.caip2,
+    network: caip2,
     payTo: config.payTo,
     price: config.price,
     maxTimeoutSeconds: 60,

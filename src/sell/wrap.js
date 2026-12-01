@@ -9,12 +9,24 @@
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, writeFileSync, mkdirSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseSellConfig, validateSellConfig } from "./config.js";
+import { parseSellConfig } from "./config.js";
+import { facilitatorSpec } from "./cdp.js";
 import { JSCONFIG, readme } from "./generated.js";
+import { isMainnet } from "./networks.js";
+import { validateSellConfig } from "./validate.js";
 
 /** @typedef {import("./config.js").SellConfig} SellConfig */
 
-const JS = ["config.js", "forward.js", "mcp.js", "server.js", "solana.js"];
+/** A mainnet wrap a human did not approve. The CLI maps it to exit 3. */
+export class WrapApprovalDenied extends Error {
+  /** @param {string} message */
+  constructor(message) {
+    super(message);
+    this.name = "WrapApprovalDenied";
+  }
+}
+
+const JS = ["cdp.js", "config.js", "forward.js", "mcp.js", "networks.js", "server.js", "solana.js", "validate.js"];
 const FILES = ["README.md", ...JS, "jsconfig.json", "package.json", "x402.sell.json"].sort();
 const TEMPLATES = dirname(fileURLToPath(import.meta.url));
 const PIN = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
@@ -81,6 +93,8 @@ function packageJson() {
  *   target: SellConfig["target"], price: string, payTo: string,
  *   network: string, out?: string, description?: string,
  *   allowPublicTarget?: boolean,
+ *   acceptRealMoney?: boolean,
+ *   confirm?: (price: string, network: string) => Promise<boolean>,
  *   probe?: (owner: string, mint: string) => Promise<boolean>
  * }} opts
  * @returns {Promise<{ dir: string, files: string[] }>}
@@ -96,6 +110,19 @@ export async function wrap(opts) {
     target,
   });
   await validateSellConfig(config, opts.probe);
+  // The real-money gate runs before the facilitator lookup: with no human to
+  // ask, a mainnet wrap fails as "not approved", not as a credentials error.
+  if (isMainnet(config.network) && opts.acceptRealMoney !== true) {
+    const approved = opts.confirm === undefined ? false : await opts.confirm(config.price, config.network);
+    if (!approved) {
+      throw new WrapApprovalDenied(
+        `mainnet wrap was not approved: rerun in a terminal and type the price, or pass --accept-real-money with explicit --price and --pay-to`,
+      );
+    }
+  }
+  // Resolve the facilitator before writing: a mainnet wrap with no CDP
+  // credentials must fail here, not on the first buyer's settle.
+  facilitatorSpec({ network: config.network, env: process.env });
 
   const outDir = resolve(opts.out ?? "paid-api");
   if (existsSync(outDir) && readdirSync(outDir).length > 0) throw new Error(`${outDir} already exists and is not empty`);

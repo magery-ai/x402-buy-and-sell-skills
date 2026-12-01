@@ -1,6 +1,6 @@
 {
   "name": "@magery-ai/x402-buy-and-sell-skills",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Agent Skills for x402: a local wallet with a hard spend policy (x402-buy) and a one-command paid endpoint (x402-sell).",
   "license": "MIT",
   "repository": {
@@ -36,6 +36,7 @@
     "src",
     "skills",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "scripts": {
@@ -45,6 +46,7 @@
     "pack-install": "node scripts/check-install.mjs"
   },
   "dependencies": {
+    "@coinbase/cdp-sdk": "1.62.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@scure/base": "2.4.0",
     "@solana/kit": "8.6.0",

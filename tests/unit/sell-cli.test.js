@@ -19,11 +19,16 @@ function scratch() {
 /**
  * @param {string[]} args
  * @param {string} cwd
+ * @param {Record<string, string>} [env]
  * @returns {Promise<{ code: number | null, out: string, err: string }>}
  */
-function run(args, cwd) {
+function run(args, cwd, env = {}) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [BIN, ...args], { cwd, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(process.execPath, [BIN, ...args], {
+      cwd,
+      env: { ...process.env, ...env },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
     let out = "";
     let err = "";
     child.stdout.setEncoding("utf8").on("data", (d) => (out += d));
@@ -143,6 +148,64 @@ test("run names a missing config path and exits 5", async () => {
     assert.match(r.err, /missing\.json/);
   } finally {
     s.cleanup();
+  }
+});
+
+test("mainnet wrap without a human is exit 3 and writes nothing", async () => {
+  const s = scratch();
+  try {
+    const r = await run(wrapArgs(["--network", "base", "--target-url", "http://127.0.0.1:8000"]), s.dir, {
+      X402_FACILITATOR_URL: "http://127.0.0.1:1",
+    });
+    assert.equal(r.code, 3);
+    assert.match(r.err, /--accept-real-money/);
+    assert.equal(existsSync(join(s.dir, "paid-api")), false);
+  } finally {
+    s.cleanup();
+  }
+});
+
+test("--accept-real-money is the non-interactive mainnet path", async () => {
+  const s = scratch();
+  try {
+    const r = await run(
+      wrapArgs(["--network", "base", "--target-url", "http://127.0.0.1:8000", "--accept-real-money"]),
+      s.dir,
+      { X402_FACILITATOR_URL: "http://127.0.0.1:1" },
+    );
+    assert.equal(r.code, 0, r.err);
+    assert.equal(existsSync(join(s.dir, "paid-api", "x402.sell.json")), true);
+  } finally {
+    s.cleanup();
+  }
+});
+
+test("--accept-real-money is a usage error on testnet", async () => {
+  const s = scratch();
+  try {
+    const r = await run(wrapArgs(["--target-url", "http://127.0.0.1:8000", "--accept-real-money"]), s.dir);
+    assert.equal(r.code, 5);
+    assert.match(r.err, /accept-real-money.*mainnet|mainnet.*accept-real-money/i);
+    assert.equal(existsSync(join(s.dir, "paid-api")), false);
+  } finally {
+    s.cleanup();
+  }
+});
+
+test("--accept-real-money needs explicit --price and --pay-to", async () => {
+  for (const missing of ["--price", "--pay-to"]) {
+    const s = scratch();
+    try {
+      const args = ["wrap", "--target-url", "http://127.0.0.1:8000", "--network", "base", "--accept-real-money"];
+      if (missing !== "--price") args.push("--price", "0.001");
+      if (missing !== "--pay-to") args.push("--pay-to", PAY_TO);
+      const r = await run(args, s.dir, { X402_FACILITATOR_URL: "http://127.0.0.1:1" });
+      assert.equal(r.code, 5, `${missing} missing`);
+      assert.match(r.err, new RegExp(missing));
+      assert.equal(existsSync(join(s.dir, "paid-api")), false);
+    } finally {
+      s.cleanup();
+    }
   }
 });
 

@@ -6,12 +6,27 @@ description: Pay an x402 (HTTP 402) API from a local USDC wallet under a code-en
 # x402-buy
 
 Use this skill when the user asks you to call an API that answers `402 Payment
-Required`, or asks you to buy a resource with USDC on **Base Sepolia** or
-**Solana Devnet**. The command prints the purchased body on stdout and
+Required`, or asks you to buy a resource with USDC on **Base** or **Solana**,
+mainnet or testnet. The command prints the purchased body on stdout and
 diagnostics on stderr.
 
-Do not use it for mainnet, USDT, native ETH/SOL, or as an MCP client. v0.1 is
-testnet-only and supports the `exact` scheme with USDC.
+Do not use it for USDT, native ETH/SOL, the `upto` scheme, or as an MCP client.
+v0.2 supports the `exact` scheme with USDC only.
+
+## Two profiles
+
+Every command is either **mainnet** (the default) or **testnet** (`--testnet`).
+They have separate policy, ledger, cache and lock; they share the wallet keys.
+A mainnet payment is real money — keep the balance small.
+
+```sh
+~/.x402/mainnet/policy.json
+~/.x402/testnet/policy.json
+```
+
+A v0.1 layout at the root (`~/.x402/policy.json`, `ledger.jsonl`, `cache/`) is
+refused with exit `5` and the paths are named. Never move, edit or delete it on
+the user's behalf: ask them to move it into `testnet/`, or delete and re-init.
 
 ## First run
 
@@ -19,34 +34,41 @@ testnet-only and supports the `exact` scheme with USDC.
 x402-buy init
 ```
 
-This creates `~/.x402/` with a wallet key and a **closed** policy: every cap
-is zero and no host is allowed. The command prints the wallet address and the
-policy path. Fund the address only after the user has opened the policy.
+This creates `~/.x402/` with a wallet key and a **closed** policy for each
+profile: every cap is zero, no host is allowed, and mainnet starts with
+`confirmAbove: 0`. The command prints the wallet address and the policy paths.
+Fund the address only after the user has opened the policy they intend to use.
 
 `init --networks base-sepolia,solana-devnet` also creates the Solana key;
 `--import` reads an existing key from stdin or `--key-file`, never argv.
 
 ## Never edit the policy yourself
 
-The policy is `~/.x402/policy.json`: five keys (`maxPerRequest`,
-`dailyBudget`, `dailyCount`, `confirmAbove`, `allow`).
-**Never edit `~/.x402/policy.json` yourself — ask the user to do it.** The file is mode
-`0444` as deterrence, not a boundary: a shell-capable agent can change it.
-The real limits are the small wallet balance and code that refuses to spend.
-See `{baseDir}/references/security.md`.
+The policy has five keys (`maxPerRequest`, `dailyBudget`, `dailyCount`,
+`confirmAbove`, `allow`).
+**Never edit either `policy.json` yourself — ask the user to do it.** The files
+are mode `0444` as deterrence, not a boundary: a shell-capable agent can change
+them. The real limits are the small wallet balance and code that refuses to
+spend. See `{baseDir}/references/security.md`.
+
+In the mainnet profile every `allow` entry must name `network` (`base` or
+`solana`); an entry for a testnet network is rejected. In the testnet profile
+`network` is optional; an entry without it may match either testnet network.
 
 ## Commands
 
 ```sh
 x402-buy status
-x402-buy pay <url> [--method GET] [--data -] [--header 'k: v']... [--idempotency-key k]
-x402-buy receipts [--limit 20]
-x402-buy resolve <requestId> <settled|failed>
+x402-buy pay <url> [--method GET] [--data -] [--header 'k: v']... [--idempotency-key k] [--testnet]
+x402-buy receipts [--limit 20] [--testnet]
+x402-buy resolve <requestId> <settled|failed> [--testnet]
 ```
 
 - `pay` probes first. A response that is not `402` is printed and costs
   nothing. A `402` is paid only if the host, USDC asset, network, scheme,
   price and (optional) `payTo` pin all pass the policy.
+- Without `--testnet`, `pay` uses the mainnet profile and will not touch a
+  testnet network's USDC or facilitator.
 - `--data -` reads the request body from stdin.
 - A replay within 120 seconds, or a matching `--idempotency-key`, prints the
   cached body and sends nothing.
@@ -63,7 +85,7 @@ x402-buy resolve <requestId> <settled|failed>
 | `2` | policy denied | do not retry a rewritten URL; tell the user which rule failed |
 | `3` | approval required but no TTY, or the typed amount did not match | ask the human to run it in a real terminal; do not allocate a pty or answer the prompt |
 | `4` | payment outcome **unknown** | money may have moved; do **not** retry; give the user the requestId and ask them to run `x402-buy resolve <requestId> settled\|failed` |
-| `5` | local or pre-payment failure; nothing was signed | fix the cause and retry. This includes `another x402-buy is running` (the lock is busy) and probe failures (`nothing was signed`) |
+| `5` | local or pre-payment failure; nothing was signed | fix the cause and retry. This includes `another x402-buy is running` (the lock is busy), probe failures (`nothing was signed`), and a refused v0.1 layout |
 | `6` | paid, but the remote response failed | the ledger row is `settled`; show the error/body; a retry pays again |
 
 ## Approval
@@ -74,7 +96,7 @@ nothing is signed. Do not try to satisfy the prompt programmatically.
 
 ## References
 
-- `{baseDir}/references/networks.md` — the two testnet networks, USDC
-  addresses and the facilitator.
+- `{baseDir}/references/networks.md` — the four networks, USDC addresses, the
+  profile boundary and the facilitator.
 - `{baseDir}/references/security.md` — what the policy, lock, TTY prompt and
   key files do and do not protect.

@@ -21,6 +21,8 @@ const HOST = "seller.test";
 const PAGE = new URL(`https://${HOST}/paid`);
 const NOW = new Date("2026-11-30T10:00:00Z");
 const OTHER_PAY_TO = "0x0000000000000000000000000000000000000001";
+/** @param {string} x @returns {string} */
+const testnet = (x) => join(x, "testnet");
 
 /** @param {unknown} e @returns {string} */
 const message = (e) => (e instanceof Error ? e.message : String(e));
@@ -80,6 +82,7 @@ function context(over = {}) {
     rows: [],
     now: NOW,
     url: PAGE,
+    profile: "testnet",
     confirm: async () => true,
     surface: "hook",
     ...over,
@@ -137,6 +140,11 @@ test("a scheme other than exact is denied", async () => {
 
 test("an asset that is not the chain's USDC is denied", async () => {
   await deny("asset", req({ asset: OTHER_PAY_TO }));
+});
+
+test("a network outside the selected profile is denied before the asset check", async () => {
+  await deny("network", req({ network: "eip155:8453" }), context({ profile: "testnet" }));
+  await deny("network", req(), context({ profile: "mainnet" }));
 });
 
 test("a network this client does not know is denied", async () => {
@@ -240,9 +248,9 @@ async function setup(seller, over = {}) {
   const { home, cleanup } = await makeHome();
   const x = join(home, "x402");
   await initWallet(x, { import: true, input: EVM_KEY, networks: ["base-sepolia"] });
-  chmodSync(join(x, POLICY_FILE), 0o600);
+  chmodSync(join(testnet(x), POLICY_FILE), 0o600);
   writeFileSync(
-    join(x, POLICY_FILE),
+    join(testnet(x), POLICY_FILE),
     policyToJson({
       maxPerRequest: parseUsdc(over.maxPerRequest ?? "0.05"),
       dailyBudget: parseUsdc(over.dailyBudget ?? "1.00"),
@@ -268,7 +276,7 @@ test("a price jump into the approval band asks, and a decline signs nothing", as
 
   let asked = 0;
   await assert.rejects(
-    pay({
+    pay({ profile: "testnet",
       url: `${seller.url}/paid`,
       home: x,
       now: () => NOW,
@@ -282,7 +290,7 @@ test("a price jump into the approval band asks, and a decline signs nothing", as
   assert.equal(asked, 1);
   assert.equal(seller.requests.length, 2);
   assert.equal(signatures(seller.requests).length, 0);
-  const [denied] = readRows(x);
+  const [denied] = readRows(testnet(x));
   assert.equal(denied.status, "aborted");
   assert.equal(denied.amount, "0.000000");
   assert.equal(denied.validBefore, undefined);
@@ -303,13 +311,13 @@ test("a network swap before signing is denied, not a local failure", async (t) =
   const { x, cleanup } = await setup(seller);
   t.after(() => Promise.all([seller.close(), cleanup()]));
 
-  await assert.rejects(pay({ url: `${seller.url}/paid`, home: x, now: () => NOW }), (e) => {
+  await assert.rejects(pay({ profile: "testnet", url: `${seller.url}/paid`, home: x, now: () => NOW }), (e) => {
     assert.ok(e instanceof PolicyError);
     return true;
   });
   assert.equal(seller.requests.length, 2);
   assert.equal(signatures(seller.requests).length, 0);
-  assert.equal(readRows(x)[0].status, "denied");
+  assert.equal(readRows(testnet(x))[0].status, "denied");
 });
 
 test("a payTo swap at the same price is denied, never signed", async (t) => {
@@ -317,14 +325,14 @@ test("a payTo swap at the same price is denied, never signed", async (t) => {
   const { x, cleanup } = await setup(seller);
   t.after(() => Promise.all([seller.close(), cleanup()]));
 
-  await assert.rejects(pay({ url: `${seller.url}/paid`, home: x, now: () => NOW }), (e) => {
+  await assert.rejects(pay({ profile: "testnet", url: `${seller.url}/paid`, home: x, now: () => NOW }), (e) => {
     assert.ok(e instanceof PolicyError);
     assert.equal(/** @type {any} */ (e).reason, "payTo");
     return true;
   });
   assert.equal(seller.requests.length, 2);
   assert.equal(signatures(seller.requests).length, 0);
-  const rows = readRows(x);
+  const rows = readRows(testnet(x));
   assert.equal(rows.length, 1);
   assert.equal(rows[0].status, "denied");
   assert.equal(rows[0].validBefore, undefined);
@@ -335,14 +343,14 @@ test("a price jump above the cap on the signed requirements is denied", async (t
   const { x, cleanup } = await setup(seller);
   t.after(() => Promise.all([seller.close(), cleanup()]));
 
-  await assert.rejects(pay({ url: `${seller.url}/paid`, home: x, now: () => NOW }), (e) => {
+  await assert.rejects(pay({ profile: "testnet", url: `${seller.url}/paid`, home: x, now: () => NOW }), (e) => {
     assert.ok(e instanceof PolicyError);
     assert.equal(/** @type {any} */ (e).reason, "price");
     return true;
   });
   assert.equal(seller.requests.length, 2);
   assert.equal(signatures(seller.requests).length, 0);
-  assert.equal(readRows(x)[0].status, "denied");
+  assert.equal(readRows(testnet(x))[0].status, "denied");
 });
 
 test("a non-integer price on the signed requirements is denied", async (t) => {
@@ -350,13 +358,13 @@ test("a non-integer price on the signed requirements is denied", async (t) => {
   const { x, cleanup } = await setup(seller);
   t.after(() => Promise.all([seller.close(), cleanup()]));
 
-  await assert.rejects(pay({ url: `${seller.url}/paid`, home: x, now: () => NOW }), (e) => {
+  await assert.rejects(pay({ profile: "testnet", url: `${seller.url}/paid`, home: x, now: () => NOW }), (e) => {
     assert.ok(e instanceof PolicyError);
     assert.match(message(e), /integer/);
     return true;
   });
   assert.equal(signatures(seller.requests).length, 0);
-  assert.equal(readRows(x)[0].status, "denied");
+  assert.equal(readRows(testnet(x))[0].status, "denied");
 });
 
 test("no tty means aborted, not denied", async (t) => {
@@ -364,9 +372,9 @@ test("no tty means aborted, not denied", async (t) => {
   const { x, cleanup } = await setup(seller);
   t.after(() => Promise.all([seller.close(), cleanup()]));
 
-  await assert.rejects(pay({ url: `${seller.url}/paid`, home: x, now: () => NOW }), ApprovalDenied);
+  await assert.rejects(pay({ profile: "testnet", url: `${seller.url}/paid`, home: x, now: () => NOW }), ApprovalDenied);
   assert.equal(signatures(seller.requests).length, 0);
-  assert.equal(readRows(x)[0].status, "aborted");
+  assert.equal(readRows(testnet(x))[0].status, "aborted");
 });
 
 test("two concurrent pays with budget for one settle exactly once", async (t) => {
@@ -375,15 +383,15 @@ test("two concurrent pays with budget for one settle exactly once", async (t) =>
   t.after(() => Promise.all([seller.close(), cleanup()]));
 
   const results = await Promise.allSettled([
-    pay({ url: `${seller.url}/a`, home: x, now: () => NOW }),
-    pay({ url: `${seller.url}/b`, home: x, now: () => NOW }),
+    pay({ profile: "testnet", url: `${seller.url}/a`, home: x, now: () => NOW }),
+    pay({ profile: "testnet", url: `${seller.url}/b`, home: x, now: () => NOW }),
   ]);
 
   const ok = results.filter((r) => r.status === "fulfilled");
   assert.equal(ok.length, 1);
   const [rejected] = results.filter((r) => r.status === "rejected");
   assert.equal(/** @type {any} */ (rejected.reason).reason, "budget");
-  const rows = readRows(x);
+  const rows = readRows(testnet(x));
   assert.equal(rows.filter((r) => r.status === "settled").length, 1);
   assert.equal(rows.filter((r) => r.status === "denied").length, 1);
   assert.equal(signatures(seller.requests).length, 1);
@@ -395,14 +403,14 @@ test("two concurrent pays of the same request sign once", async (t) => {
   t.after(() => Promise.all([seller.close(), cleanup()]));
 
   const results = await Promise.allSettled([
-    pay({ url: `${seller.url}/paid`, home: x, now: () => NOW }),
-    pay({ url: `${seller.url}/paid`, home: x, now: () => NOW }),
+    pay({ profile: "testnet", url: `${seller.url}/paid`, home: x, now: () => NOW }),
+    pay({ profile: "testnet", url: `${seller.url}/paid`, home: x, now: () => NOW }),
   ]);
 
   assert.deepEqual(results.map((r) => r.status), ["fulfilled", "fulfilled"]);
   assert.equal(seller.requests.length, 3);
   assert.equal(signatures(seller.requests).length, 1);
-  const rows = readRows(x);
+  const rows = readRows(testnet(x));
   assert.equal(rows.filter((r) => r.status === "settled").length, 1);
   const paidTwice = results.map((r) => (/** @type {any} */ (r).value.replay));
   assert.deepEqual(paidTwice.sort(), [false, true]);

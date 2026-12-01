@@ -5,7 +5,7 @@
 
 /** Micro-USDC: an integer count of 1/1_000_000 USDC. Always bigint, never Number. @typedef {bigint} Micro */
 
-/** One allowlist entry: an exact host, optionally pinning the payment address. @typedef {{ host: string, payTo?: string }} AllowEntry */
+/** One allowlist entry: an exact host, optionally pinning the payment address. Mainnet entries also pin the network. @typedef {{ host: string, payTo?: string, network?: "base"|"solana"|"base-sepolia"|"solana-devnet" }} AllowEntry */
 
 /**
  * The five-key policy file. Amounts are already parsed to

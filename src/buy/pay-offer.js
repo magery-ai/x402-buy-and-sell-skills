@@ -2,41 +2,21 @@
 // The wire format is the SDK's: the declaration and the settlement result are
 // both read through the SDK's own reader, so this file spells no header name
 // and no base64. Selection is ours, because "accepts[0]" is the seller's
-// choice, not the buyer's: an enabled network, scheme `exact`, the USDC
-// contract for that chain, and an integer atomic amount. Anything else is a
-// denial that names its reason, because an agent cannot act on "denied".
+// choice, not the buyer's: a network in this profile, `exact`, the USDC
+// contract for that chain, an integer atomic amount, and an allow entry for
+// this host, payTo pin and network. Anything else is a denial that names its
+// reason, because an agent cannot act on "denied".
 
 import { x402Client, x402HTTPClient } from "@x402/fetch";
+import { selectAllowEntry } from "../shared/hosts.js";
 import { PolicyError } from "../shared/policy.js";
+import { NETWORKS, networkName, profileMismatch, profileOfNetwork } from "./networks.js";
+
+export { NETWORKS, networkName };
 
 // Reading a 402 needs no registered scheme, but the SDK exposes its reader as
 // a method, so one throwaway instance does the decoding.
 const reader = new x402HTTPClient(new x402Client());
-
-/** @typedef {"base-sepolia" | "solana-devnet"} NetworkName */
-/** @typedef {{ caip2: string, usdc: string, facilitator: string }} NetworkInfo */
-
-/** The two chains v0.1 can pay on, and the token on each. @type {Record<NetworkName, NetworkInfo>} */
-export const NETWORKS = {
-  "base-sepolia": {
-    caip2: "eip155:84532",
-    usdc: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
-    facilitator: "https://x402.org/facilitator",
-  },
-  "solana-devnet": {
-    caip2: "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
-    usdc: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
-    facilitator: "https://x402.org/facilitator",
-  },
-};
-
-/**
- * @param {string} caip2
- * @returns {NetworkName | undefined}
- */
-export function networkName(caip2) {
-  return /** @type {NetworkName[]} */ (Object.keys(NETWORKS)).find((n) => NETWORKS[n].caip2 === caip2);
-}
 
 /**
  * @param {(name: string) => string | null} getHeader
@@ -75,10 +55,15 @@ export function microOf(amount) {
 }
 
 /**
+ * @typedef {{ policy: import("../shared/types.js").Policy, url: URL, profile: "mainnet"|"testnet" }} SelectCtx
+ */
+
+/**
  * @param {any} declaration
+ * @param {SelectCtx} ctx
  * @returns {any} the one accept we are willing to pay
  */
-export function selectAccept(declaration) {
+export function selectAccept(declaration, ctx) {
   if (declaration?.x402Version !== 2) {
     throw new PolicyError(
       `denied: the seller speaks x402 version ${declaration?.x402Version ?? "(none)"}; this client speaks version 2 only`,
@@ -88,9 +73,20 @@ export function selectAccept(declaration) {
   /** @type {string[]} */
   const why = [];
   for (const accept of accepts) {
-    const name = typeof accept?.network === "string" ? networkName(accept.network) : undefined;
+    const caip2 = typeof accept?.network === "string" ? accept.network : String(accept?.network);
+    const name = networkName(caip2);
     if (name === undefined) {
       why.push(`${accept?.network} is not an enabled network`);
+      continue;
+    }
+    if (profileOfNetwork(name) !== ctx.profile) {
+      why.push(profileMismatch(name, ctx.profile));
+      continue;
+    }
+    try {
+      selectAllowEntry(ctx.policy.allow, ctx.url, accept.payTo, name);
+    } catch (e) {
+      why.push(e instanceof Error ? e.message : String(e));
       continue;
     }
     if (accept.scheme !== "exact") {

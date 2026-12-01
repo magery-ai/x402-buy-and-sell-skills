@@ -12,11 +12,14 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { freemem, tmpdir } from "node:os";
 import { join } from "node:path";
 import { wrap } from "../../src/sell/wrap.js";
+import { SELL_NETWORKS } from "../../src/sell/networks.js";
 
 const BIN = join(import.meta.dirname, "..", "..", "bin", "x402-sell.mjs");
 const PAY_TO = "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed";
 const CAIP2 = "eip155:84532";
 const USDC = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
+const BASE_CAIP2 = "eip155:8453";
+const BASE_USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 const WIN = process.platform === "win32";
 
 /**
@@ -99,8 +102,9 @@ async function listen(handler) {
   };
 }
 
-/** The two facilitator calls the middleware makes, answered without a chain. */
-async function startFacilitator() {
+/** The two facilitator calls the middleware makes, answered without a chain. @param {"base-sepolia"|"base"} [network] */
+async function startFacilitator(network = "base-sepolia") {
+  const caip2 = SELL_NETWORKS[network].caip2;
   /** @type {{ path: string, body: string }[]} */
   const calls = [];
   const h = await listen(async (req, res) => {
@@ -108,11 +112,11 @@ async function startFacilitator() {
     calls.push({ path: req.url ?? "", body });
     res.setHeader("content-type", "application/json");
     if (req.method === "GET" && req.url === "/supported") {
-      res.end(JSON.stringify({ kinds: [{ x402Version: 2, scheme: "exact", network: CAIP2 }], extensions: [], signers: {} }));
+      res.end(JSON.stringify({ kinds: [{ x402Version: 2, scheme: "exact", network: caip2 }], extensions: [], signers: {} }));
     } else if (req.url === "/verify") {
       res.end(JSON.stringify({ isValid: true, payer: PAY_TO }));
     } else if (req.url === "/settle") {
-      res.end(JSON.stringify({ success: true, transaction: "0xsettled", network: CAIP2 }));
+      res.end(JSON.stringify({ success: true, transaction: "0xsettled", network: caip2 }));
     } else {
       res.statusCode = 404;
       res.end();
@@ -185,25 +189,53 @@ function waitForPort(child, stderr) {
 /**
  * Wrap a project, start the CLI against it, and return its ephemeral port.
  * @param {import("node:test").TestContext} t
- * @param {{ target: import("../../src/sell/config.js").SellConfig["target"], env?: Record<string, string> }} opts
+ * @param {{
+ *   target: import("../../src/sell/config.js").SellConfig["target"],
+ *   network?: "base-sepolia" | "base",
+ *   payTo?: string,
+ *   env?: Record<string, string>
+ * }} opts
  */
 async function startSell(t, opts) {
+  const network = opts.network ?? "base-sepolia";
   const s = scratch();
   const api = join(s.dir, "paid-api");
-  await wrap({ target: opts.target, price: "0.001", payTo: PAY_TO, network: "base-sepolia", out: api });
-  const facilitator = await startFacilitator();
-  const child = spawn(process.execPath, [BIN, "run", "--config", join(api, "x402.sell.json")], {
+  const facilitator = await startFacilitator(network);
+  /** @type {import("node:child_process").ChildProcess | undefined} */
+  let child;
+  t.after(async () => {
+    if (child !== undefined) await stopChild(child);
+    await facilitator.close();
+    s.cleanup();
+  });
+
+  // A mainnet wrap resolves the facilitator before it writes, so the fake URL
+  // must be visible at wrap time as well as at start.
+  const saved = process.env.X402_FACILITATOR_URL;
+  process.env.X402_FACILITATOR_URL = facilitator.url;
+  try {
+    await wrap({
+      target: opts.target,
+      price: "0.001",
+      payTo: opts.payTo ?? PAY_TO,
+      network,
+      out: api,
+      // Task 4: a mainnet wrap needs real-money consent; the fake facilitator
+      // keeps this case about the network, not about CDP.
+      acceptRealMoney: network === "base",
+    });
+  } finally {
+    if (saved === undefined) delete process.env.X402_FACILITATOR_URL;
+    else process.env.X402_FACILITATOR_URL = saved;
+  }
+
+  child = spawn(process.execPath, [BIN, "run", "--config", join(api, "x402.sell.json")], {
     cwd: api,
     env: { ...process.env, PORT: "0", HOST: "127.0.0.1", X402_FACILITATOR_URL: facilitator.url, ...opts.env },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let err = "";
   child.stderr?.setEncoding("utf8").on("data", (d) => (err += d));
-  t.after(async () => {
-    await stopChild(child);
-    await facilitator.close();
-    s.cleanup();
-  });
   const port = await waitForPort(child, () => err);
   return { port, api, facilitator, child };
 }
@@ -280,6 +312,33 @@ test("paid: the upstream body is returned and one sale is appended", async (t) =
   assert.equal(rows.length, 1);
   assert.equal(rows[0].transaction, "0xsettled");
   assert.equal(rows[0].network, CAIP2);
+  assert.equal(rows[0].amount, "1000");
+});
+
+test("mainnet: the 402 advertises Base mainnet and the sale records it", async (t) => {
+  const upstream = await startUpstream();
+  t.after(() => upstream.close());
+  const server = await startSell(t, { network: "base", target: { type: "url", url: upstream.url } });
+
+  const probe = await httpRequest(server.port, "/v1/x");
+  assert.equal(probe.status, 402);
+  const header = probe.headers["payment-required"];
+  assert.equal(typeof header, "string");
+  const required = JSON.parse(Buffer.from(/** @type {string} */ (header), "base64").toString("utf8"));
+  assert.equal(required.accepts.length, 1);
+  const a = required.accepts[0];
+  assert.equal(a.scheme, "exact");
+  assert.equal(a.network, BASE_CAIP2);
+  assert.equal(a.asset, BASE_USDC);
+  assert.equal(a.payTo, PAY_TO);
+  assert.equal(a.amount, "1000");
+
+  const r = await pay(server.port, "/v1/x");
+  assert.equal(r.status, 200);
+  assert.equal(upstream.requests.length, 1, "the unpaid probe must not reach the upstream");
+  const rows = sales(server.api);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].network, BASE_CAIP2);
   assert.equal(rows[0].amount, "1000");
 });
 
