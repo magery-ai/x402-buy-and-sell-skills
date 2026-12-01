@@ -23,3 +23,4 @@ paid-api/
 
 # `dist/` is deliberately NOT ignored: the design forbids a build step, so if
 # one ever appears it should be visible in `git status`, not silently hidden.
+tmp-scripts/

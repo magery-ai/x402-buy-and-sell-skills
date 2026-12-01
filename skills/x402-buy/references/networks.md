@@ -17,7 +17,8 @@ mainnet policy and ledger. The wallet key pair is shared, but budget, ledger,
 cache and lock are per profile.
 
 Facilitators: testnet uses `https://x402.org/facilitator`; mainnet uses
-Coinbase CDP, which is a seller concern — a buyer needs no CDP credentials.
+Coinbase CDP or PayAI, which is a seller concern — a buyer needs no facilitator
+credentials.
 
 ## What the buyer checks
 

@@ -52,10 +52,12 @@ templates, plus `x402.sell.json`.
 
 Testnet settles through `https://x402.org/facilitator` with zero setup.
 Mainnet defaults to Coinbase CDP; pointing a mainnet network at x402.org is a
-config error. Keep the CDP key in `~/.x402/facilitator.json` (mode `0600`) or
+config error. Set `X402_FACILITATOR_URL=https://facilitator.payai.network` to
+use PayAI instead. Keep the key in `~/.x402/facilitator.json` (mode `0600`) or
 at the path in `X402_FACILITATOR_CREDENTIALS`. The file holds `apiKeyId` and
-`apiKeySecret` only, is never copied into `paid-api/`, and is resolved at wrap
-time as well as at server start.
+`apiKeySecret` only; the provider is chosen by URL, not by the file shape. It
+is never copied into `paid-api/`, and is resolved at wrap time as well as at
+server start. CDP signs with ES256; PayAI signs a 2-minute EdDSA JWT per call.
 
 ## Run it
 

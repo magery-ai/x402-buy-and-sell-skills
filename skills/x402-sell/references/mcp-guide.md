@@ -42,11 +42,12 @@ HTTP server apply.
 - The same `x402.sell.json`, `allowPublic` consent and startup validation
   apply. A bad config exits `5`; a startup failure exits `1`. A mainnet wrap
   needs a typed price or `--accept-real-money`; a mainnet start needs the CDP
-  credentials in `~/.x402/facilitator.json` (mode `0600`).
+  or PayAI credentials in `~/.x402/facilitator.json` (mode `0600`).
 - A settled call appends one line to `sales.jsonl` in the working directory.
 - The client must support x402 MCP payment metadata. A client that cannot pay
   receives the challenge and no target call.
 - Networks: Base and Solana mainnet, Base Sepolia and Solana Devnet, USDC,
-  `exact`. Testnet uses x402.org; mainnet uses Coinbase CDP.
+  `exact`. Testnet uses x402.org; mainnet defaults to Coinbase CDP and can use
+  PayAI via `X402_FACILITATOR_URL`.
   `X402_RPC_URL` is transport only — the network and asset come from the
   config's network.

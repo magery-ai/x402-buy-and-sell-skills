@@ -142,7 +142,7 @@ Honest limits: a same-user shell agent can read the key, chmod the policy, or fa
 Selling is optional — most users only buy. When you want to monetize an endpoint:
 
 ```sh
-# Mainnet: real USDC, settled through Coinbase CDP.
+# Mainnet: real USDC, settled through Coinbase CDP (default) or PayAI.
 x402-sell wrap --target-url http://127.0.0.1:8000 --price 0.001 \
   --pay-to 0xYourWalletAddress --network base --accept-real-money
                                    # writes ./paid-api (byte-identical to the audited templates)
@@ -154,9 +154,12 @@ asks you to **type the price** before it writes anything. `--accept-real-money`
 is the non-interactive path; it is accepted only with explicit `--price` and
 `--pay-to`. Without a TTY and without the flag, a mainnet wrap exits `3` and
 writes nothing. Testnet wraps (`--network base-sepolia` or `solana-devnet`)
-need no consent and use the x402.org facilitator; mainnet uses Coinbase CDP, so
-keep its API key in `~/.x402/facilitator.json` (mode `0600`) or point
-`X402_FACILITATOR_CREDENTIALS` at that file.
+need no consent and use the x402.org facilitator; mainnet uses Coinbase CDP by
+default, so keep its API key in `~/.x402/facilitator.json` (mode `0600`) or
+point `X402_FACILITATOR_CREDENTIALS` at that file. Set
+`X402_FACILITATOR_URL=https://facilitator.payai.network` to settle through
+PayAI instead; the same credentials file holds `apiKeyId` and `apiKeySecret`,
+and the URL — not the file — picks the provider.
 
 `wrap` writes a self-contained `paid-api/` folder. Its whole configuration is one file, `x402.sell.json`:
 
@@ -187,8 +190,9 @@ pair is shared; policy, ledger, cache and lock are per profile.
 | testnet | Solana Devnet | `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1` | `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU` |
 
 Buyers never pay gas: the facilitator submits settlement. Testnet uses the
-x402.org facilitator; mainnet uses Coinbase CDP and needs its credentials in
-`~/.x402/facilitator.json`. `X402_RPC_URL` overrides the Solana RPC for
+x402.org facilitator. Mainnet defaults to Coinbase CDP and needs its
+credentials in `~/.x402/facilitator.json`; set `X402_FACILITATOR_URL` to the
+PayAI URL to use PayAI instead (same file, EdDSA JWT auth). `X402_RPC_URL` overrides the Solana RPC for
 transport only — the network, the USDC asset and the signed domain always come
 from this table.
 

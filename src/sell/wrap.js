@@ -26,7 +26,7 @@ export class WrapApprovalDenied extends Error {
   }
 }
 
-const JS = ["cdp.js", "config.js", "forward.js", "mcp.js", "networks.js", "server.js", "solana.js", "validate.js"];
+const JS = ["cdp.js", "config.js", "forward.js", "mcp.js", "networks.js", "payai.js", "server.js", "solana.js", "validate.js"];
 const FILES = ["README.md", ...JS, "jsconfig.json", "package.json", "x402.sell.json"].sort();
 const TEMPLATES = dirname(fileURLToPath(import.meta.url));
 const PIN = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;

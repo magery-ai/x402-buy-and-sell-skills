@@ -15,11 +15,12 @@ import { SellConfigError } from "./config.js";
 import { isMainnet } from "./networks.js";
 
 export const CDP_FACILITATOR_URL = "https://api.cdp.coinbase.com/platform/v2/x402";
+export const PAYAI_FACILITATOR_URL = "https://facilitator.payai.network";
 export const TESTNET_FACILITATOR_URL = "https://x402.org/facilitator";
 export const CREDENTIALS_FILE = "facilitator.json";
 
 /** @typedef {import("./networks.js").SellNetwork} SellNetwork */
-/** @typedef {{kind:"cdp", url:string, apiKeyId:string, apiKeySecret:string}|{kind:"http", url:string}} FacilitatorSpec */
+/** @typedef {{kind:"cdp"|"payai", url:string, apiKeyId:string, apiKeySecret:string}|{kind:"http", url:string}} FacilitatorSpec */
 
 /**
  * @param {string} raw
@@ -57,8 +58,23 @@ export function facilitatorSpec(o) {
       `${o.network} is a mainnet network, but ${TESTNET_FACILITATOR_URL} is testnet-only; point X402_FACILITATOR_URL at a mainnet facilitator`,
     );
   }
-  if (url !== CDP_FACILITATOR_URL) return { kind: "http", url };
-  return { kind: "cdp", url, ...loadCredentials(o.env.X402_FACILITATOR_CREDENTIALS) };
+  // The URL picks the provider, never the file shape: both providers store
+  // {apiKeyId, apiKeySecret}, they just sign with different algorithms.
+  const kind = url === CDP_FACILITATOR_URL ? "cdp" : url === PAYAI_FACILITATOR_URL ? "payai" : "http";
+  if (kind === "http") return { kind, url };
+  return { kind, url, ...loadCredentials(o.env.X402_FACILITATOR_CREDENTIALS) };
+}
+
+/**
+ * Resolve the credentials file without touching the filesystem: the explicit
+ * override wins, otherwise ~/.x402/facilitator.json. Pure so tests never need
+ * the real home (os.homedir() ignores HOME on Windows).
+ * @param {Record<string, string | undefined>} [env]
+ * @param {string} [home]
+ * @returns {string}
+ */
+export function credentialsPath(env = process.env, home = homedir()) {
+  return env.X402_FACILITATOR_CREDENTIALS ?? join(home, ".x402", CREDENTIALS_FILE);
 }
 
 /**
@@ -66,7 +82,7 @@ export function facilitatorSpec(o) {
  * @returns {{ apiKeyId: string, apiKeySecret: string }}
  */
 export function loadCredentials(path) {
-  const file = path ?? join(homedir(), ".x402", CREDENTIALS_FILE);
+  const file = path ?? credentialsPath();
   /** @type {number} */
   let mode;
   try {
@@ -103,6 +119,10 @@ export function loadCredentials(path) {
  */
 export async function facilitatorFor(spec) {
   if (spec.kind === "http") return new HTTPFacilitatorClient({ url: spec.url });
+  if (spec.kind === "payai") {
+    const { createPayaiClient } = await import("./payai.js");
+    return createPayaiClient(spec);
+  }
   const { createCdpFacilitatorClient } = await import("@coinbase/cdp-sdk/x402");
   return createCdpFacilitatorClient({ apiKeyId: spec.apiKeyId, apiKeySecret: spec.apiKeySecret, baseUrl: spec.url });
 }

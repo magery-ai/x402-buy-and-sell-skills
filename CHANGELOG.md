@@ -42,6 +42,10 @@ scheme, with testnet kept as a first-class sandbox.
   `~/.x402/facilitator.json` (mode `0600`) or at
   `X402_FACILITATOR_CREDENTIALS`. x402.org remains the zero-setup testnet
   facilitator and is refused by name on mainnet.
+- PayAI facilitator for mainnet sellers, selected with
+  `X402_FACILITATOR_URL=https://facilitator.payai.network`. It authenticates
+  with a fresh EdDSA JWT per request and reads the same credentials file; CDP
+  stays the default and neither provider is loaded by a testnet seller.
 - Seller-side network table with the Solana ATA check for both Devnet and
   mainnet mints.
 - `x402-sell` exit code `3` for a denied real-money consent.

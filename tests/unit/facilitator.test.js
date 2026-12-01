@@ -6,12 +6,14 @@
 // must never load it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   CDP_FACILITATOR_URL,
+  CREDENTIALS_FILE,
   TESTNET_FACILITATOR_URL,
+  credentialsPath,
   facilitatorFor,
   facilitatorSpec,
   loadCredentials,
@@ -159,20 +161,30 @@ test("a missing credentials file names the path it looked at", () => {
   );
 });
 
-test("the default path is ~/.x402/facilitator.json", () => {
+test("the default path resolves under ~/.x402 without reading or creating it", () => {
   const home = mkdtempSync(join(tmpdir(), "x402-home-"));
-  mkdirSync(join(home, ".x402"));
-  const path = join(home, ".x402", "facilitator.json");
-  writeFileSync(path, JSON.stringify({ apiKeyId: "home-key", apiKeySecret: SECRET }), { mode: 0o600 });
-  chmodSync(path, 0o600);
-  const saved = process.env.HOME;
-  process.env.HOME = home;
   try {
-    assert.equal(loadCredentials().apiKeyId, "home-key");
+    assert.equal(credentialsPath({}, home), join(home, ".x402", CREDENTIALS_FILE));
+    assert.equal(existsSync(join(home, ".x402", CREDENTIALS_FILE)), false);
   } finally {
-    if (saved === undefined) delete process.env.HOME;
-    else process.env.HOME = saved;
     rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("X402_FACILITATOR_CREDENTIALS overrides the home default", () => {
+  assert.equal(credentialsPath({ X402_FACILITATOR_CREDENTIALS: "/tmp/custom.json" }, "/ignored"), "/tmp/custom.json");
+});
+
+test("loadCredentials() with no argument uses the override, never the real home", () => {
+  const f = valid();
+  const saved = process.env.X402_FACILITATOR_CREDENTIALS;
+  process.env.X402_FACILITATOR_CREDENTIALS = f.path;
+  try {
+    assert.deepEqual(loadCredentials(), { apiKeyId: "key-id", apiKeySecret: SECRET });
+  } finally {
+    if (saved === undefined) delete process.env.X402_FACILITATOR_CREDENTIALS;
+    else process.env.X402_FACILITATOR_CREDENTIALS = saved;
+    f.cleanup();
   }
 });
 

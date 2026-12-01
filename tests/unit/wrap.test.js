@@ -13,7 +13,7 @@ import { dependenciesFor, wrap } from "../../src/sell/wrap.js";
 const PAY_TO = "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed";
 const SOL_PAY_TO = "5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1";
 const TEMPLATES = join(import.meta.dirname, "..", "..", "src", "sell");
-const JS = ["cdp.js", "config.js", "forward.js", "mcp.js", "networks.js", "server.js", "solana.js", "validate.js"];
+const JS = ["cdp.js", "config.js", "forward.js", "mcp.js", "networks.js", "payai.js", "server.js", "solana.js", "validate.js"];
 const FILES = [
   "README.md",
   "cdp.js",
@@ -23,6 +23,7 @@ const FILES = [
   "mcp.js",
   "networks.js",
   "package.json",
+  "payai.js",
   "server.js",
   "solana.js",
   "validate.js",

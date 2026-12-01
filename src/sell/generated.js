@@ -33,8 +33,10 @@ export function readme(c) {
     ? `
 ## Real money
 
-This endpoint charges real USDC on ${c.network} and settles through Coinbase
-CDP. Keep the API key in \`~/.x402/facilitator.json\` (mode 0600), or point
+This endpoint charges real USDC on ${c.network} and settles through a mainnet
+facilitator: Coinbase CDP by default, or PayAI when \`X402_FACILITATOR_URL\` is
+\`https://facilitator.payai.network\`. Keep \`apiKeyId\` and \`apiKeySecret\` in
+\`~/.x402/facilitator.json\` (mode 0600), or point
 \`X402_FACILITATOR_CREDENTIALS\` at that file. Buyers pay no gas; the
 facilitator submits the transfer. \`X402_RPC_URL\` changes transport only:
 the network, the USDC asset and the signed domain do not move with it.
