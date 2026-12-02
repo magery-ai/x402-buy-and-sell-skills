@@ -45,8 +45,8 @@ Options:
 On a mainnet network `wrap` prints the network, price, `payTo` and target and
 requires the human to **type the price**. Without a TTY and without
 `--accept-real-money`, it exits `3` and writes nothing. It never edits a
-non-empty `--out`. The generated project is plain ESM copying the audited
-templates, plus `x402.sell.json`.
+non-empty `--out`. The generated project is plain ESM copying the templates in this
+repo, plus `x402.sell.json`.
 
 ## Facilitator and credentials
 

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.jpg" width="160" alt="x402 logo — 402 with a payment arrow through the zero">
+  <img src="https://raw.githubusercontent.com/magery-ai/x402-buy-and-sell-skills/main/assets/logo.jpg" width="160" alt="x402 logo — 402 with a payment arrow through the zero">
 </p>
 
 <h1 align="center">x402-buy-and-sell-skills</h1>
@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/magery-ai/x402-buy-and-sell-skills/releases/latest"><img src="https://img.shields.io/github/v/release/magery-ai/x402-buy-and-sell-skills?style=flat-square&color=1d5bb0&label=release" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1d5bb0?style=flat-square" alt="MIT license"></a>
+  <a href="https://github.com/magery-ai/x402-buy-and-sell-skills/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-1d5bb0?style=flat-square" alt="MIT license"></a>
   <a href="https://github.com/magery-ai/x402-buy-and-sell-skills/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/magery-ai/x402-buy-and-sell-skills/ci.yml?branch=main&style=flat-square&label=tests" alt="Tests"></a>
   <a href="https://agentskills.io"><img src="https://img.shields.io/badge/format-Agent%20Skills-1d5bb0?style=flat-square" alt="Agent Skills format"></a>
   <a href="https://www.npmjs.com/package/@magery-ai/x402-buy-and-sell-skills"><img src="https://img.shields.io/npm/v/@magery-ai/x402-buy-and-sell-skills?style=flat-square&color=1d5bb0&label=npm" alt="npm"></a>
@@ -28,7 +28,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/social-card.jpg" width="880" alt="x402-buy-and-sell-skills — let your AI agent pay for APIs and sell its own, under spend limits you set">
+  <img src="https://raw.githubusercontent.com/magery-ai/x402-buy-and-sell-skills/main/assets/social-card.jpg" width="880" alt="x402-buy-and-sell-skills — let your AI agent pay for APIs and sell its own, under spend limits you set">
 </p>
 
 x402 is an open standard: a server replies "402 Payment Required" with a price, the client pays per request on-chain, and gets the response — no API keys, no subscriptions. These skills let your agent do both sides:
@@ -94,7 +94,7 @@ x402-buy pay https://example.com/paid
 The agent gets the paid content, you get a receipt in the profile's ledger.
 That's the whole loop: 402 → policy check → pay → data. Exit codes, typed
 approval and `resolve` for unknown outcomes are below, and in the
-[x402-buy skill](skills/x402-buy/SKILL.md).
+[x402-buy skill](https://github.com/magery-ai/x402-buy-and-sell-skills/blob/main/skills/x402-buy/SKILL.md).
 
 <details>
 <summary><strong>Exit codes and unknown outcomes</strong></summary>
@@ -135,7 +135,7 @@ We assume the agent itself can be prompt-injected. Safety is not a prompt instru
 4. **Human approval.** Above your threshold, a human types the amount (not "y"). No TTY = no payment. Honest limit: a shell-capable agent can fake a TTY — that's why the balance stays small.
 5. **Double-pay protection.** Retries replay the receipt; an unresolved payment blocks until you resolve it by hand.
 
-Honest limits: a same-user shell agent can read the key, chmod the policy, or fake a terminal. The policy file is deterrence, not a boundary. Full threat model: [docs/security.md](docs/security.md).
+Honest limits: a same-user shell agent can read the key, chmod the policy, or fake a terminal. The policy file is deterrence, not a boundary. Full threat model: [docs/security.md](https://github.com/magery-ai/x402-buy-and-sell-skills/blob/main/docs/security.md).
 
 ## Sell your own API
 
@@ -145,7 +145,7 @@ Selling is optional — most users only buy. When you want to monetize an endpoi
 # Mainnet: real USDC, settled through Coinbase CDP (default) or PayAI.
 x402-sell wrap --target-url http://127.0.0.1:8000 --price 0.001 \
   --pay-to 0xYourWalletAddress --network base --accept-real-money
-                                   # writes ./paid-api (byte-identical to the audited templates)
+                                   # writes ./paid-api (byte-identical to the templates in this repo)
 cd paid-api && npm install && npm start   # paid endpoint on :3000 (PORT to change), free GET /healthz
 ```
 
@@ -215,7 +215,7 @@ from this table.
 
 - Plain ESM JavaScript + JSDoc, `tsc --checkJs --noEmit`. No transpile, no minify.
 - Every source file ≤150 lines (CI-enforced); exact dependency pins; no install-time scripts.
-- Generated seller code is byte-identical to the audited templates (sha256 gate).
+- Generated seller code is byte-identical to the templates in this repo (sha256 gate).
 - Adversarial test suite: price/payee swap, SSRF paths, double-pay, policy tampering, header/env leaks.
 
 ## What it is not
@@ -224,7 +224,7 @@ Not a custodial wallet, not a facilitator. It's the client + seller glue around 
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/magery-ai/x402-buy-and-sell-skills/blob/main/LICENSE)
 
 ## Star history
 

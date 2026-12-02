@@ -18,7 +18,7 @@ const SKIP = existsSync(SCRIPT) ? false : "publish.sh is workshop-only";
 
 const PRIVATE = /^(notes|requests|strategy)\/|^AGENTS\.md$|^scripts\/(gh-app-token\.mjs|publish\.sh)$|^\.superpowers\/|^assets\/README-final-draft\.md$/;
 const ALLOWED =
-  /^(bin|src|skills|tests|docs)\/|^assets\/(logo\.jpg|social-card\.jpg|demo\.gif|demo\.cast)$|^\.github\/workflows\/(ci|release)\.yml$|^\.gitignore$|^package(-lock)?\.json$|^tsconfig\.json$|^README\.md$|^CHANGELOG\.md$|^LICENSE$|^scripts\/check-(size|package|install)\.mjs$/;
+  /^(bin|src|skills|tests|docs)\/|^assets\/(logo\.jpg|social-card\.jpg)$|^\.github\/workflows\/(ci|release)\.yml$|^\.gitignore$|^package(-lock)?\.json$|^tsconfig\.json$|^README\.md$|^CHANGELOG\.md$|^LICENSE$|^SECURITY\.md$|^scripts\/check-(size|package|install)\.mjs$/;
 
 function scratch() {
   const dir = mkdtempSync(join(tmpdir(), "x402-publish-"));
@@ -66,6 +66,7 @@ function fakeSource(dir) {
     "README.md": "# fake\n",
     "CHANGELOG.md": "# fake changelog\n",
     LICENSE: "MIT\n",
+    "SECURITY.md": "# security\n",
     ".github/workflows/ci.yml": "name: ci\n",
     ".github/workflows/release.yml": "name: release\n",
     "scripts/check-size.mjs": "",
@@ -78,8 +79,6 @@ function fakeSource(dir) {
     "docs/security.md": "safe\n",
     "assets/logo.jpg": "logo\n",
     "assets/social-card.jpg": "card\n",
-    "assets/demo.gif": "gif\n",
-    "assets/demo.cast": "{}\n",
     "assets/README-final-draft.md": "# private draft\n",
   };
   for (const [rel, text] of Object.entries(files)) {
@@ -87,6 +86,11 @@ function fakeSource(dir) {
     writeFileSync(join(dir, rel), text);
   }
 }
+
+test("the stale v0.1 demo assets are gone", () => {
+  assert.equal(existsSync(join(ROOT, "assets", "demo.gif")), false, "assets/demo.gif still exists");
+  assert.equal(existsSync(join(ROOT, "assets", "demo.cast")), false, "assets/demo.cast still exists");
+});
 
 test("a dry run lists exactly the public mirror whitelist and touches nothing", { skip: SKIP }, (t) => {
   const s = scratch();
@@ -110,6 +114,7 @@ test("a dry run lists exactly the public mirror whitelist and touches nothing", 
   assert.ok(files.includes("README.md"));
   assert.ok(files.includes("CHANGELOG.md"));
   assert.ok(files.includes("LICENSE"));
+  assert.ok(files.includes("SECURITY.md"));
   assert.ok(files.includes(".github/workflows/ci.yml"));
   assert.ok(files.includes(".github/workflows/release.yml"));
   assert.ok(files.includes("docs/security.md"));
@@ -119,8 +124,8 @@ test("a dry run lists exactly the public mirror whitelist and touches nothing", 
   assert.ok(files.includes("tests/unit/install.test.js"));
   assert.ok(files.includes("assets/logo.jpg"));
   assert.ok(files.includes("assets/social-card.jpg"));
-  assert.ok(files.includes("assets/demo.gif"));
-  assert.ok(files.includes("assets/demo.cast"));
+  assert.equal(files.includes("assets/demo.gif"), false, "the stale v0.1 demo is never published");
+  assert.equal(files.includes("assets/demo.cast"), false, "the stale v0.1 cast is never published");
   assert.equal(files.includes("assets/README-final-draft.md"), false, "the owner draft is never published");
 
   for (const f of files) {

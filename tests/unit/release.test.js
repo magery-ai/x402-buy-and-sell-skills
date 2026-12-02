@@ -51,6 +51,42 @@ test("the README install command and npm links use the scoped name", () => {
   assert.doesNotMatch(readme, /npm install -g x402-buy-and-sell-skills\b/);
 });
 
+test("README assets, skills and docs links are absolute so they work on npm", () => {
+  const readme = read("README.md");
+  const repo = "https://github.com/magery-ai/x402-buy-and-sell-skills";
+  const raw = "https://raw.githubusercontent.com/magery-ai/x402-buy-and-sell-skills/main";
+  // npm renders this file outside the repository, so a relative link is dead there.
+  assert.doesNotMatch(readme, /(?:src|href)="(?:assets\/|docs\/|skills\/|LICENSE)/);
+  assert.doesNotMatch(readme, /\]\((?:assets\/|docs\/|skills\/|LICENSE\))/);
+  assert.ok(readme.includes(`${raw}/assets/logo.jpg`), "logo is not absolute");
+  assert.ok(readme.includes(`${raw}/assets/social-card.jpg`), "social card is not absolute");
+  assert.ok(readme.includes(`${repo}/blob/main/docs/security.md`), "security doc link is not absolute");
+  assert.ok(readme.includes(`${repo}/blob/main/skills/x402-buy/SKILL.md`), "buy skill link is not absolute");
+  assert.ok(readme.includes(`${repo}/blob/main/LICENSE`), "license link is not absolute");
+});
+
+test("the ws override pins the patched websocket release everywhere", () => {
+  assert.equal(pkg.overrides?.ws, "8.23.1");
+  const lock = JSON.parse(read("package-lock.json"));
+  const versions = Object.entries(lock.packages)
+    .filter(([path]) => path === "node_modules/ws" || path.endsWith("/node_modules/ws"))
+    .map(([, meta]) => /** @type {{ version: string }} */ (meta).version);
+  assert.ok(versions.length > 0, "the lockfile has no ws entry");
+  assert.deepEqual([...new Set(versions)], ["8.23.1"]);
+});
+
+test("the LICENSE carries the full MIT text under Magery.ai", () => {
+  const text = read("LICENSE");
+  assert.match(text, /^MIT License\n/);
+  assert.match(text, /Copyright \(c\) 2026 Magery\.ai/);
+  assert.match(text, /Permission is hereby granted, free of charge/);
+  assert.match(text, /The above copyright notice and this permission notice/);
+  assert.match(text, /THE SOFTWARE IS PROVIDED "AS IS"/);
+  assert.match(text, /WITHOUT WARRANTY OF ANY KIND/);
+  // GitHub classifies a file containing only a bare identifier as NOASSERTION.
+  assert.notEqual(text.trim(), "MIT");
+});
+
 test("the release workflow is manual-only and publishes public with OIDC", { skip: !existsSync(WORKFLOW) }, () => {
   assertOidcWorkflow(read(".github/workflows/release.yml"));
 });

@@ -87,12 +87,16 @@ export function findByIdempotency(rows, scope, now) {
 }
 
 /**
+ * The unresolved reservation for an id, if any. A `resolved-settled` closes
+ * the id permanently: the money is spent. A `resolved-failed` only releases
+ * the unknowns written before it, so a retry of the same request after a
+ * failed resolution is a new reservation and stays resolvable.
  * @param {LedgerRow[]} rows
  * @param {string} id
  * @returns {LedgerRow | undefined}
  */
 export function findUnresolved(rows, id) {
   const mine = rows.filter((r) => r.requestId === id);
-  if (mine.some((r) => r.status === "resolved-settled" || r.status === "resolved-failed")) return undefined;
-  return mine.filter((r) => r.status === "unknown").at(-1);
+  if (mine.some((r) => r.status === "resolved-settled")) return undefined;
+  return mine.filter((r) => r.status === "unknown" && !released(rows, r)).at(-1);
 }

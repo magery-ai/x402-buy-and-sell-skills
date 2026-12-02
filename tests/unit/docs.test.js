@@ -102,6 +102,15 @@ test("the security doc describes the profile boundary and real-money controls", 
   assert.match(text, /real (USDC|money)|real-loss|real loss/i);
 });
 
+test("public docs do not claim the templates were independently audited", () => {
+  for (const rel of PUBLIC_DOCS) {
+    assert.doesNotMatch(read(rel), /audited templates/i, `${rel} calls the templates audited`);
+  }
+  assert.doesNotMatch(read("src/sell/generated.js"), /audited templates/i, "generated README calls the templates audited");
+  // "auditable" is a property of readable code, not a claim that an audit happened.
+  assert.match(read("README.md"), /auditable/);
+});
+
 test("CHANGELOG 0.2.0 names the breaking changes and the manual fix", () => {
   const text = read("CHANGELOG.md");
   assert.match(text, /^##\s*0\.2\.0/m);
@@ -123,9 +132,21 @@ test("CHANGELOG 0.2.1 names the SVM fixes and the PayAI adapter", () => {
   assert.match(text, /PayAI/);
 });
 
-test("the version and ship gates include 0.2.1 and CHANGELOG.md", () => {
+test("CHANGELOG 0.2.2 names the pre-launch fixes", () => {
+  const text = read("CHANGELOG.md");
+  assert.match(text, /^##\s*0\.2\.2/m);
+  assert.match(text, /full MIT|MIT License/i);
+  assert.match(text, /SECURITY\.md/);
+  assert.match(text, /8\.23\.1/);
+  assert.match(text, /demo\.(gif|cast)/);
+  assert.match(text, /resolved-failed/);
+  assert.match(text, /absolute|raw\.githubusercontent/i);
+  assert.match(text, /reviewed|templates in this repo/i);
+});
+
+test("the version and ship gates include 0.2.2 and CHANGELOG.md", () => {
   const pkg = JSON.parse(read("package.json"));
-  assert.equal(pkg.version, "0.2.1");
+  assert.equal(pkg.version, "0.2.2");
   assert.ok(pkg.files.includes("CHANGELOG.md"), "package.json files is missing CHANGELOG.md");
   const checkPackage = read("scripts/check-package.mjs");
   assert.match(checkPackage, /const FILES = \[[^\]]*"CHANGELOG\.md"/);

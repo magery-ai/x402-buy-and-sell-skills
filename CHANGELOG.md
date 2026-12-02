@@ -4,6 +4,37 @@ All notable changes to `@magery-ai/x402-buy-and-sell-skills`. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project uses semantic versioning.
 
+## 0.2.2
+
+Pre-launch review fixes: public docs, packaging, one ledger edge case.
+
+### Added
+
+- `SECURITY.md`: private vulnerability reporting through GitHub Security
+  Advisories, the supported `0.2.x` line, scope, safe harbor, and a link to
+  the threat model.
+
+### Changed
+
+- `LICENSE` now carries the full MIT License text (copyright 2026 Magery.ai).
+  The bare `MIT` was classified as NOASSERTION by GitHub.
+- README images and its docs, skill and license links are absolute GitHub
+  URLs, so they render on npmjs.com without shipping `assets/` or `docs/` in
+  the tarball.
+- The seller templates are described as "the templates in this repo"; no
+  independent audit is claimed.
+- The stale v0.1 `demo.gif` and `demo.cast` are removed until the mainnet
+  demo is re-recorded.
+- `ws` is overridden to 8.23.1, so viem's nested copy is deduped to the
+  patched release.
+
+### Fixed
+
+- A payment resolved `failed` and then retried at the same URL could never be
+  resolved again: the second `unknown` reserved budget forever. A
+  `resolved-failed` now releases only the unknowns written before it; a
+  `resolved-settled` still closes the request permanently.
+
 ## 0.2.1
 
 Solana fixes found by the first real-money runs, plus the PayAI facilitator.

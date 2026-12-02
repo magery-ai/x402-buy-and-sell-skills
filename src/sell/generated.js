@@ -58,7 +58,7 @@ The MCP surface (stdio) is:
 
 The only configuration is \`x402.sell.json\`; \`server.js\`, \`mcp.js\`,
 \`forward.js\`, \`config.js\`, \`validate.js\`, \`networks.js\`, \`cdp.js\` and
-\`solana.js\` are copies of the audited templates, so you can read exactly
+\`solana.js\` are copies of the templates in this repo, so you can read exactly
 what runs.
 
 ## Target

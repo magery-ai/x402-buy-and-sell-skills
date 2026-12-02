@@ -1,6 +1,6 @@
 {
   "name": "@magery-ai/x402-buy-and-sell-skills",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Agent Skills for x402: a local wallet with a hard spend policy (x402-buy) and a one-command paid endpoint (x402-sell).",
   "license": "MIT",
   "repository": {
@@ -37,7 +37,8 @@
     "skills",
     "README.md",
     "CHANGELOG.md",
-    "LICENSE"
+    "LICENSE",
+    "SECURITY.md"
   ],
   "scripts": {
     "test": "node --test \"tests/**/*.test.js\"",
@@ -64,5 +65,8 @@
     "@types/express": "5.0.6",
     "@types/node": "26.6.11",
     "typescript": "7.0.2"
+  },
+  "overrides": {
+    "ws": "8.23.1"
   }
 }

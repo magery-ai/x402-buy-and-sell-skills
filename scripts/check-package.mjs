@@ -5,7 +5,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const FILES = ["bin", "src", "skills", "README.md", "CHANGELOG.md", "LICENSE"];
+const FILES = ["bin", "src", "skills", "README.md", "CHANGELOG.md", "LICENSE", "SECURITY.md"];
 const BINS = {
   "x402-buy": "bin/x402-buy.mjs",
   "x402-sell": "bin/x402-sell.mjs",

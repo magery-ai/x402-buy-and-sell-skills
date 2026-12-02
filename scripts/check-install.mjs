@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const BINS = ["x402-buy", "x402-sell", "x402-install"];
-const SHIPPED = /^(bin\/|src\/|skills\/|package\.json$|README\.md$|CHANGELOG\.md$|LICENSE$)/;
+const SHIPPED = /^(bin\/|src\/|skills\/|package\.json$|README\.md$|CHANGELOG\.md$|LICENSE$|SECURITY\.md$)/;
 const WIN = process.platform === "win32";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const work = mkdtempSync(join(tmpdir(), "x402-pack-"));

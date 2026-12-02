@@ -1,5 +1,5 @@
 // `wrap`: validate everything, then write a project that is a
-// copy of the audited templates plus five small generated files. No logic is
+// copy of the templates in this repo plus five small generated files. No logic is
 // generated, so a reviewer can hash-compare every .js against src/sell/.
 //
 // package.json and jsconfig.json are built from constants here rather than

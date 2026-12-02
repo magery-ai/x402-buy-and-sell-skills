@@ -171,6 +171,47 @@ test("only resolved-* resolves: a later denied row cannot free an unknown", asyn
   }
 });
 
+test("an unknown written after a resolve-failed is still resolvable", () => {
+  // The real flow: an unknown is resolved failed, the user retries the same
+  // URL, and the retry is unknown too. The first failure must not close the id
+  // forever, or the retry's reservation can never be released.
+  const first = row({ status: "unknown", ts: "2026-11-29T10:00:00.000Z" });
+  const resolved = row({ requestId: first.requestId, status: "resolved-failed", ts: "2026-11-29T10:01:00.000Z" });
+  const retry = row({ requestId: first.requestId, status: "unknown", ts: "2026-11-29T10:02:00.000Z" });
+  assert.equal(findUnresolved([first, resolved, retry], first.requestId), retry);
+});
+
+test("a resolved-settled closes the id permanently", () => {
+  // Settled money is spent; a later row with the same request id must not
+  // reopen it for resolution.
+  const first = row({ status: "unknown", ts: "2026-11-29T10:00:00.000Z" });
+  const settled = row({ requestId: first.requestId, status: "resolved-settled", ts: "2026-11-29T10:01:00.000Z" });
+  const later = row({ requestId: first.requestId, status: "unknown", ts: "2026-11-29T10:02:00.000Z" });
+  assert.equal(findUnresolved([first, settled, later], first.requestId), undefined);
+});
+
+test("resolveRow(failed) then a retry unknown can be resolved again", async () => {
+  const { home, cleanup } = await makeHome();
+  try {
+    const first = row({ status: "unknown", ts: "2026-11-29T10:00:00.000Z" });
+    appendRow(home, first);
+    appendRow(home, row({ requestId: first.requestId, status: "resolved-failed", ts: "2026-11-29T10:01:00.000Z" }));
+    const retry = row({
+      requestId: first.requestId,
+      status: "unknown",
+      ts: "2026-11-29T10:02:00.000Z",
+      validBefore: "2026-11-29T10:07:00.000Z",
+    });
+    appendRow(home, retry);
+
+    assert.equal(findUnresolved(readRows(home), first.requestId)?.ts, retry.ts);
+    resolveRow(home, first.requestId, "failed");
+    assert.equal(findUnresolved(readRows(home), first.requestId), undefined);
+  } finally {
+    await cleanup();
+  }
+});
+
 test("resolveRow refuses an id with no unresolved unknown and writes nothing", async () => {
   const { home, cleanup } = await makeHome();
   try {
