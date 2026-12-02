@@ -18,7 +18,7 @@ const SKIP = existsSync(SCRIPT) ? false : "publish.sh is workshop-only";
 
 const PRIVATE = /^(notes|requests|strategy)\/|^AGENTS\.md$|^scripts\/(gh-app-token\.mjs|publish\.sh)$|^\.superpowers\/|^assets\/README-final-draft\.md$/;
 const ALLOWED =
-  /^(bin|src|skills|tests|docs)\/|^assets\/(logo\.jpg|social-card\.jpg)$|^\.github\/workflows\/(ci|release)\.yml$|^\.gitignore$|^package(-lock)?\.json$|^tsconfig\.json$|^README\.md$|^CHANGELOG\.md$|^LICENSE$|^SECURITY\.md$|^scripts\/check-(size|package|install)\.mjs$/;
+  /^(bin|src|skills|tests|docs)\/|^assets\/(logo\.jpg|social-card\.jpg|demo-buy\.gif|demo-sell\.gif)$|^\.github\/workflows\/(ci|release)\.yml$|^\.gitignore$|^package(-lock)?\.json$|^tsconfig\.json$|^README\.md$|^CHANGELOG\.md$|^LICENSE$|^SECURITY\.md$|^scripts\/check-(size|package|install)\.mjs$/;
 
 function scratch() {
   const dir = mkdtempSync(join(tmpdir(), "x402-publish-"));
@@ -79,6 +79,8 @@ function fakeSource(dir) {
     "docs/security.md": "safe\n",
     "assets/logo.jpg": "logo\n",
     "assets/social-card.jpg": "card\n",
+    "assets/demo-buy.gif": "gif\n",
+    "assets/demo-sell.gif": "gif\n",
     "assets/README-final-draft.md": "# private draft\n",
   };
   for (const [rel, text] of Object.entries(files)) {
@@ -124,6 +126,8 @@ test("a dry run lists exactly the public mirror whitelist and touches nothing", 
   assert.ok(files.includes("tests/unit/install.test.js"));
   assert.ok(files.includes("assets/logo.jpg"));
   assert.ok(files.includes("assets/social-card.jpg"));
+  assert.ok(files.includes("assets/demo-buy.gif"));
+  assert.ok(files.includes("assets/demo-sell.gif"));
   assert.equal(files.includes("assets/demo.gif"), false, "the stale v0.1 demo is never published");
   assert.equal(files.includes("assets/demo.cast"), false, "the stale v0.1 cast is never published");
   assert.equal(files.includes("assets/README-final-draft.md"), false, "the owner draft is never published");

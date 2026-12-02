@@ -38,6 +38,16 @@ x402 is an open standard: a server replies "402 Payment Required" with a price, 
 
 No cloud wallet. No custody. No build step — the code you read is the code that runs.
 
+## Demo
+
+<img src="https://raw.githubusercontent.com/magery-ai/x402-buy-and-sell-skills/main/assets/demo-buy.gif" width="674" alt="Buying one API call for one cent on Base mainnet with a typed approval">
+
+One city, one cent, one typed approval — real Base mainnet. [BaseScan tx](https://basescan.org/tx/0xcd9202f6a549932e670e88a3d1cc47579aeb362ea762858ea04494aeee081724)
+
+<img src="https://raw.githubusercontent.com/magery-ai/x402-buy-and-sell-skills/main/assets/demo-sell.gif" width="674" alt="Selling an API through PayAI's free tier with no account and no API key">
+
+Paywall an API with no account and no API key — PayAI free tier. [BaseScan tx](https://basescan.org/tx/0x26314daa2420d4c4fc47362eadaeecc594d852720a6c12b213b74132777f072f)
+
 ## Quick start
 
 Requires Node ≥ 22.18. v0.2 defaults to **mainnet** (Base) and keeps testnet as a
