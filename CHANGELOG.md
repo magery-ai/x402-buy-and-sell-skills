@@ -4,6 +4,25 @@ All notable changes to `@magery-ai/x402-buy-and-sell-skills`. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project uses semantic versioning.
 
+## 0.2.3
+
+### Fixed
+
+- **PayAI no longer requires a credentials file.** PayAI's free tier is 1,000
+  credits with no signup and no API key, but the seller demanded
+  `~/.x402/facilitator.json` as soon as the PayAI URL was set. With no
+  credentials file it now uses the anonymous client; an existing file still
+  selects the signed client, and a file that is present but invalid fails
+  loudly instead of silently downgrading. CDP still requires credentials.
+
+### Added
+
+- A **Facilitators** section in the seller network reference and the README:
+  buyers need no facilitator credentials, testnet is free and keyless, PayAI
+  is the keyless mainnet start (1,000 free credits, then `$1` = 1,000
+  credits), and CDP is the alternative (1,000 transactions/month, Coinbase
+  account and API key).
+
 ## 0.2.2
 
 Pre-launch review fixes: public docs, packaging, one ledger edge case.

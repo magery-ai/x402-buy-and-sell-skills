@@ -11,14 +11,38 @@ network per config.
 | Base Sepolia | `eip155:84532` | `0x036CbD53842c5426634e7929541eC2318f3dCF7e` | `https://x402.org/facilitator` |
 | Solana Devnet | `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1` | `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU` | `https://x402.org/facilitator` |
 
-The buyer does not pay gas; the facilitator submits settlement. Testnet needs
-no credentials. Mainnet defaults to Coinbase CDP and reads `apiKeyId` and
-`apiKeySecret` from `~/.x402/facilitator.json` (mode `0600`), or from the path
-in `X402_FACILITATOR_CREDENTIALS`. Never put that file in the project. Set
-`X402_FACILITATOR_URL=https://facilitator.payai.network` to settle through
-PayAI; the same file works because the URL, not the file shape, picks the
-provider. A mainnet network pointed at x402.org is refused: that facilitator
-settles testnets only.
+## Facilitators
+
+The facilitator verifies the payment and submits settlement, so **buyers need
+no facilitator credentials**: the facilitator pays the gas. Sellers choose one
+by network:
+
+| Network | Facilitator | Cost to start | Credentials |
+|---|---|---|---|
+| Testnet (`base-sepolia`, `solana-devnet`) | x402.org (default) | free | none |
+| Mainnet, recommended | PayAI | 1,000 free credits | none until they run out |
+| Mainnet, alternative | Coinbase CDP (default) | 1,000 transactions/month | Coinbase account + API key |
+
+- **Testnet:** `https://x402.org/facilitator` is the default. It is free, with
+  no account and no keys.
+- **Mainnet with PayAI:** set
+  `X402_FACILITATOR_URL=https://facilitator.payai.network`. The free tier is
+  1,000 free credits with no signup and no API key. After that, `$1` buys
+  1,000 credits (per-network rates; testnets always stay free). A key, when
+  you want one, comes from [merchant.payai.network](https://merchant.payai.network).
+  See the PayAI [pricing](https://docs.payai.network/x402/facilitators/pricing)
+  and [authentication](https://docs.payai.network/x402/facilitators/authentication)
+  docs.
+- **Mainnet with CDP:** the default when no URL is set. It includes 1,000
+  transactions/month and requires a Coinbase account and API key.
+
+A mainnet network pointed at x402.org is refused: that facilitator settles
+testnets only. With PayAI, no credentials file means the anonymous free tier.
+Once you have credentials, keep `apiKeyId` and `apiKeySecret` in
+`~/.x402/facilitator.json` (mode `0600`), or point
+`X402_FACILITATOR_CREDENTIALS` at that file; the URL, not the file shape,
+picks the provider. Never put that file in the project. A file that exists but
+is invalid is an error, never a silent downgrade to the free tier.
 
 ## payTo rules
 

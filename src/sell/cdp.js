@@ -5,9 +5,11 @@
 // The CDP SDK is imported lazily inside facilitatorFor: a testnet seller uses
 // x402.org and never loads axios/jose, and the decision tests above stay
 // dependency-free. Credentials are read from a 0600 file and are never logged,
-// never copied into paid-api/, and never part of the config.
+// never copied into paid-api/, and never part of the config. PayAI also has an
+// anonymous free tier, so its URL without a credentials file is the plain HTTP
+// client; only CDP treats a missing file as an error.
 
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { HTTPFacilitatorClient } from "@x402/core/server";
@@ -44,7 +46,7 @@ function urlOf(raw) {
 const isObject = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /**
- * @param {{ network: SellNetwork, env: Record<string, string | undefined> }} o
+ * @param {{ network: SellNetwork, env: Record<string, string | undefined>, home?: string }} o
  * @returns {FacilitatorSpec}
  */
 export function facilitatorSpec(o) {
@@ -62,7 +64,16 @@ export function facilitatorSpec(o) {
   // {apiKeyId, apiKeySecret}, they just sign with different algorithms.
   const kind = url === CDP_FACILITATOR_URL ? "cdp" : url === PAYAI_FACILITATOR_URL ? "payai" : "http";
   if (kind === "http") return { kind, url };
-  return { kind, url, ...loadCredentials(o.env.X402_FACILITATOR_CREDENTIALS) };
+  // PayAI's free tier is 1,000 credits with no account and no key, so a URL
+  // with no credentials file is the anonymous client, not a config error.
+  // An explicitly configured path that is missing is still an error: that is
+  // a typo, and silently switching billing tiers would hide it.
+  if (kind === "payai" && o.env.X402_FACILITATOR_CREDENTIALS === undefined) {
+    const path = credentialsPath(o.env, o.home);
+    if (!existsSync(path)) return { kind: "http", url };
+  }
+  // CDP has no anonymous tier: a missing file must still fail loudly.
+  return { kind, url, ...loadCredentials(credentialsPath(o.env, o.home)) };
 }
 
 /**

@@ -6,12 +6,13 @@
 // must never load it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   CDP_FACILITATOR_URL,
   CREDENTIALS_FILE,
+  PAYAI_FACILITATOR_URL,
   TESTNET_FACILITATOR_URL,
   credentialsPath,
   facilitatorFor,
@@ -107,6 +108,87 @@ test("testnet on CDP is an explicit opt-in that still needs credentials", () => 
     assert.throws(() => facilitatorSpec({ network: "base-sepolia", env: { X402_FACILITATOR_URL: CDP_FACILITATOR_URL } }), /facilitator\.json/);
   } finally {
     f.cleanup();
+  }
+});
+
+test("PayAI is anonymous when no credentials file exists", async () => {
+  // PayAI's free tier is 1,000 credits with no account and no key. An empty
+  // home must reach the plain HTTP client, not throw for a missing file.
+  const home = mkdtempSync(join(tmpdir(), "x402-no-creds-"));
+  try {
+    for (const network of /** @type {const} */ (["base", "solana"])) {
+      const spec = facilitatorSpec({ network, env: { X402_FACILITATOR_URL: PAYAI_FACILITATOR_URL }, home });
+      assert.deepEqual(spec, { kind: "http", url: PAYAI_FACILITATOR_URL });
+      const client = await facilitatorFor(spec);
+      assert.equal(client.constructor.name, "HTTPFacilitatorClient");
+    }
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("a PayAI credentials file at the default path selects the signed client", () => {
+  const home = mkdtempSync(join(tmpdir(), "x402-creds-home-"));
+  try {
+    mkdirSync(join(home, ".x402"), { recursive: true });
+    const path = join(home, ".x402", CREDENTIALS_FILE);
+    writeFileSync(path, JSON.stringify({ apiKeyId: "key-id", apiKeySecret: SECRET }), { mode: 0o600 });
+    chmodSync(path, 0o600);
+    assert.deepEqual(facilitatorSpec({ network: "base", env: { X402_FACILITATOR_URL: PAYAI_FACILITATOR_URL }, home }), {
+      kind: "payai",
+      url: PAYAI_FACILITATOR_URL,
+      apiKeyId: "key-id",
+      apiKeySecret: SECRET,
+    });
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("PayAI with credentials uses the signed JWT client", async () => {
+  const f = valid();
+  try {
+    const spec = facilitatorSpec({
+      network: "base",
+      env: { X402_FACILITATOR_URL: PAYAI_FACILITATOR_URL, X402_FACILITATOR_CREDENTIALS: f.path },
+    });
+    assert.equal(spec.kind, "payai");
+    const client = await facilitatorFor(spec);
+    assert.equal(client.constructor.name, "HTTPFacilitatorClient");
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("an invalid PayAI credentials file fails loudly, never downgrades to anonymous", () => {
+  const f = credsFile({ apiKeyId: "key-id", apiKeySecret: SECRET, extra: "x" });
+  try {
+    assert.throws(
+      () => facilitatorSpec({ network: "base", env: { X402_FACILITATOR_URL: PAYAI_FACILITATOR_URL, X402_FACILITATOR_CREDENTIALS: f.path } }),
+      (e) => e instanceof SellConfigError && /unknown key/.test(e.message) && !e.message.includes(SECRET),
+    );
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("an explicit missing credentials path is an error, not the anonymous tier", () => {
+  const missing = join(tmpdir(), "x402-no-such-payai-credentials.json");
+  assert.throws(
+    () => facilitatorSpec({ network: "base", env: { X402_FACILITATOR_URL: PAYAI_FACILITATOR_URL, X402_FACILITATOR_CREDENTIALS: missing } }),
+    (e) => e instanceof SellConfigError && e.message.includes(missing),
+  );
+});
+
+test("CDP still requires credentials, even with an empty home", () => {
+  const home = mkdtempSync(join(tmpdir(), "x402-cdp-no-creds-"));
+  try {
+    assert.throws(
+      () => facilitatorSpec({ network: "base", env: { X402_FACILITATOR_URL: CDP_FACILITATOR_URL }, home }),
+      /facilitator\.json/,
+    );
+  } finally {
+    rmSync(home, { recursive: true, force: true });
   }
 });
 

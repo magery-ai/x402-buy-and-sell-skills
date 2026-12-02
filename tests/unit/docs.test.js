@@ -144,12 +144,55 @@ test("CHANGELOG 0.2.2 names the pre-launch fixes", () => {
   assert.match(text, /reviewed|templates in this repo/i);
 });
 
-test("the version and ship gates include 0.2.2 and CHANGELOG.md", () => {
+test("the version and ship gates include 0.2.3 and CHANGELOG.md", () => {
   const pkg = JSON.parse(read("package.json"));
-  assert.equal(pkg.version, "0.2.2");
+  assert.equal(pkg.version, "0.2.3");
   assert.ok(pkg.files.includes("CHANGELOG.md"), "package.json files is missing CHANGELOG.md");
   const checkPackage = read("scripts/check-package.mjs");
   assert.match(checkPackage, /const FILES = \[[^\]]*"CHANGELOG\.md"/);
   const checkInstall = read("scripts/check-install.mjs");
   assert.match(checkInstall, /CHANGELOG\\\.md|CHANGELOG\.md/);
+});
+test("the seller docs explain facilitator costs, keys and the anonymous PayAI tier", () => {
+  const networks = read("skills/x402-sell/references/networks.md");
+  const readme = read("README.md");
+  for (const [name, text] of [["networks.md", networks], ["README.md", readme]]) {
+    assert.match(text, /facilitator/i, `${name} has no facilitator section`);
+    // The buyer never holds facilitator credentials: the facilitator pays gas.
+    assert.match(text, /buyer[^.]*no facilitator|no facilitator[^.]*buyer|buyers? (need|needs) no facilitator/i, `${name} does not say buyers need no facilitator credentials`);
+    // Testnet is free and keyless.
+    assert.match(text, /x402\.org/, `${name} does not name the testnet facilitator`);
+    assert.match(text, /free/i, `${name} does not say testnet is free`);
+    assert.match(text, /no (account|signup|keys?|credentials)/i, `${name} does not say testnet needs no keys`);
+    // PayAI: 1,000 free credits, no key, then $1 = 1,000.
+    assert.match(text, /1,000 free credits/i, `${name} is missing the PayAI free tier`);
+    assert.match(text, /no (signup|account)/i, `${name} does not say PayAI starts without an account`);
+    assert.match(text, /no API key|no key/i, `${name} does not say PayAI starts without a key`);
+    assert.match(text, /1,000 credits/i, `${name} is missing the PayAI top-up rate`);
+    assert.match(text, /\$1/, `${name} is missing the PayAI price`);
+    assert.match(text, /merchant\.payai\.network/, `${name} is missing the PayAI merchant dashboard`);
+    // CDP alternative.
+    assert.match(text, /1,000 (transactions|tx)\/month|1,000 transactions a month/i, `${name} is missing the CDP free allowance`);
+    assert.match(text, /Coinbase account/i, `${name} does not name the CDP account requirement`);
+    assert.match(text, /API key/i, `${name} does not name the CDP key requirement`);
+    // Where the key lives and how it is protected.
+    assert.match(text, /~\/\.x402\/facilitator\.json/, `${name} is missing the credentials path`);
+    assert.match(text, /0600/, `${name} is missing the credentials file mode`);
+    assert.match(text, /apiKeyId/, `${name} is missing apiKeyId`);
+    assert.match(text, /apiKeySecret/, `${name} is missing apiKeySecret`);
+    assert.match(text, /never[^.]*project|not in the project/i, `${name} does not keep the file out of the project`);
+  }
+  // The facts cite the PayAI docs.
+  for (const url of ["https://docs.payai.network/x402/facilitators/pricing", "https://docs.payai.network/x402/facilitators/authentication"]) {
+    assert.ok(networks.includes(url), `networks.md is missing ${url}`);
+    assert.ok(readme.includes(url), `README.md is missing ${url}`);
+  }
+});
+
+test("CHANGELOG 0.2.3 records the anonymous PayAI tier", () => {
+  const text = read("CHANGELOG.md");
+  assert.match(text, /^##\s*0\.2\.3/m);
+  assert.doesNotMatch(text, /^##\s*0\.2\.3.*unreleased/im);
+  assert.match(text, /PayAI/);
+  assert.match(text, /anonymous|no (account|key|credentials)/i);
 });

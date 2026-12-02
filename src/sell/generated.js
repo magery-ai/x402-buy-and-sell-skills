@@ -35,7 +35,8 @@ export function readme(c) {
 
 This endpoint charges real USDC on ${c.network} and settles through a mainnet
 facilitator: Coinbase CDP by default, or PayAI when \`X402_FACILITATOR_URL\` is
-\`https://facilitator.payai.network\`. Keep \`apiKeyId\` and \`apiKeySecret\` in
+\`https://facilitator.payai.network\`. PayAI's free tier needs no account or
+key; for CDP or a paid PayAI plan keep \`apiKeyId\` and \`apiKeySecret\` in
 \`~/.x402/facilitator.json\` (mode 0600), or point
 \`X402_FACILITATOR_CREDENTIALS\` at that file. Buyers pay no gas; the
 facilitator submits the transfer. \`X402_RPC_URL\` changes transport only:
