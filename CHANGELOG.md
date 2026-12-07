@@ -4,6 +4,17 @@ All notable changes to `@magery-ai/x402-buy-and-sell-skills`. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project uses semantic versioning.
 
+## 0.2.6
+
+### Fixed
+
+- **The Base fork test no longer fails on an EIP-7702 delegated address.** Both
+  fixed test keys resolve to addresses that carry an EIP-7702 delegation on Base
+  mainnet, so the strict verifier took the ERC-1271 path and rejected the plain
+  ECDSA signature. The test now clears the delegation inside the fork
+  (`anvil_setCode`) before the payment is verified, so the fork presents both
+  accounts as plain EOAs. Test-only change; the shipped package is unchanged.
+
 ## 0.2.5
 
 ### Changed

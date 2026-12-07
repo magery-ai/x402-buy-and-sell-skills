@@ -154,6 +154,11 @@ test("a Base fork pays the seller and records the on-chain tx", { skip: ENABLED 
   // the facilitator submits.
   const rpcClient = /** @type {any} */ (publicClient);
   await fundBuyer(rpcClient, publicClient);
+  // Both fixed test keys resolve to addresses carrying an EIP-7702 delegation on
+  // Base mainnet. Strip it in the fork so they behave as plain EOAs; otherwise the
+  // strict verifier takes the ERC-1271 path and rejects the ECDSA signature.
+  await rpcClient.request({ method: "anvil_setCode", params: [BUYER.address, "0x"] });
+  await rpcClient.request({ method: "anvil_setCode", params: [FACILITATOR.address, "0x"] });
   await rpcClient.request({ method: "anvil_setBalance", params: [FACILITATOR.address, toHex(10n ** 19n)] });
 
   const wallet = createWalletClient({ account: FACILITATOR, chain: base, transport: http(rpc) });
