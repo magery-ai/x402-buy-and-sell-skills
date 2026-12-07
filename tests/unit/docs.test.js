@@ -144,9 +144,12 @@ test("CHANGELOG 0.2.2 names the pre-launch fixes", () => {
   assert.match(text, /reviewed|templates in this repo/i);
 });
 
-test("the version and ship gates include 0.2.3 and CHANGELOG.md", () => {
+test("the version and ship gates include 0.2.4 and CHANGELOG.md", () => {
   const pkg = JSON.parse(read("package.json"));
-  assert.equal(pkg.version, "0.2.3");
+  const lock = JSON.parse(read("package-lock.json"));
+  assert.equal(pkg.version, "0.2.4");
+  assert.equal(lock.version, pkg.version, "package-lock root version drifted");
+  assert.equal(lock.packages[""].version, pkg.version, "package-lock packages[''] version drifted");
   assert.ok(pkg.files.includes("CHANGELOG.md"), "package.json files is missing CHANGELOG.md");
   const checkPackage = read("scripts/check-package.mjs");
   assert.match(checkPackage, /const FILES = \[[^\]]*"CHANGELOG\.md"/);

@@ -108,6 +108,37 @@ test("a plain init repairs a missing profile policy and never overwrites an exis
   }
 });
 
+test("force on testnet keeps the mainnet budget and backs up the rewritten policy", { skip: POSIX_MODES }, async () => {
+  const { home, cleanup } = await makeHome();
+  const x = join(home, "x402");
+  try {
+    await initWallet(x, { networks: ["base"] });
+    const widened = JSON.stringify({
+      maxPerRequest: "0.25",
+      dailyBudget: "5.00",
+      dailyCount: 20,
+      confirmAbove: "0.05",
+      allow: ["api.example.com"],
+    });
+    chmodSync(policyPath(x, "mainnet"), 0o600);
+    writeFileSync(policyPath(x, "mainnet"), widened);
+    chmodSync(policyPath(x, "mainnet"), POLICY_MODE);
+    const testnetBefore = readFileSync(policyPath(x, "testnet"), "utf8");
+
+    await initWallet(x, { force: true, networks: ["base-sepolia"], profile: "testnet" });
+
+    assert.equal(readFileSync(policyPath(x, "mainnet"), "utf8"), widened, "the other profile's budget must survive");
+    assert.deepEqual(loadPolicy(join(x, "testnet"), "testnet"), closedPolicy(), "the selected policy is closed again");
+    assert.equal(mode(policyPath(x, "testnet")), POLICY_MODE);
+    const backups = readdirSync(join(x, "testnet")).filter((f) => f.startsWith("policy.json.bak-"));
+    assert.equal(backups.length, 1, "the rewritten policy is backed up");
+    assert.equal(readFileSync(join(x, "testnet", backups[0]), "utf8"), testnetBefore);
+    assert.equal(mode(join(x, "testnet", backups[0])), 0o600);
+  } finally {
+    await cleanup();
+  }
+});
+
 test("force backs up the old keys, writes a new one, and re-closes the policy", { skip: POSIX_MODES }, async () => {
   const { home, cleanup } = await makeHome();
   const x = join(home, "x402");

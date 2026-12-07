@@ -2,6 +2,7 @@
 // command, so an option a command does not implement is an error rather than a
 // silently ignored argument. Nothing here reads policy or the wallet.
 
+import { DEFAULT_PROFILE, PROFILE_NAMES } from "../shared/profile.js";
 import { NETWORK_NAMES } from "./networks.js";
 
 export class UsageError extends Error {
@@ -77,4 +78,18 @@ export function parseNetworks(raw) {
   }
   if (out.length === 0) throw new UsageError("--networks needs at least one network");
   return out;
+}
+/**
+ * `--profile mainnet|testnet`, defaulting to mainnet. The profile is the state
+ * boundary, not a chain: keys stay shared, so a re-init of one profile must
+ * never touch the other profile's policy.
+ * @param {unknown} raw
+ * @returns {import("../shared/profile.js").ProfileName}
+ */
+export function parseProfile(raw) {
+  const name = raw === undefined ? DEFAULT_PROFILE : String(raw);
+  if (!PROFILE_NAMES.includes(/** @type {any} */ (name))) {
+    throw new UsageError(`unknown profile ${JSON.stringify(name)} (${PROFILE_NAMES.join(", ")})`);
+  }
+  return /** @type {import("../shared/profile.js").ProfileName} */ (name);
 }

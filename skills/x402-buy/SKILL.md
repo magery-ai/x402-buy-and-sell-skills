@@ -15,9 +15,11 @@ v0.2 supports the `exact` scheme with USDC only.
 
 ## Two profiles
 
-Every command is either **mainnet** (the default) or **testnet** (`--testnet`).
-They have separate policy, ledger, cache and lock; they share the wallet keys.
-A mainnet payment is real money — keep the balance small.
+Every command runs against **mainnet** (the default) or **testnet**
+(`--testnet`). `testnet` is the umbrella for Base Sepolia and Solana Devnet:
+`--testnet` selects the profile, while `--networks`/`--network` names a chain.
+The profiles have separate policy, ledger, cache and lock; they share the wallet
+keys. A mainnet payment is real money — keep the balance small.
 
 ```sh
 ~/.x402/mainnet/policy.json
@@ -41,6 +43,13 @@ Fund the address only after the user has opened the policy they intend to use.
 
 `init --networks base-sepolia,solana-devnet` also creates the Solana key;
 `--import` reads an existing key from stdin or `--key-file`, never argv.
+
+`init --profile mainnet|testnet` picks which profile a re-init targets (default
+mainnet). `--force` rewrites that profile's policy, first copying the old file
+to `policy.json.bak-<timestamp>`, and leaves an existing policy in the other
+profile untouched; a testnet re-init never resets a mainnet budget. The wallet
+keys are shared, so `--force` also replaces them and copies the old set to
+`keys.backup-*`; confirm the new address before funding it.
 
 ## Never edit the policy yourself
 

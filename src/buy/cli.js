@@ -18,7 +18,7 @@ import { init, payCommand, receipts, resolve, status } from "./commands.js";
 export const USAGE = `Usage: x402-buy <command> [options]
 
 Commands:
-  init [--import [--key-file <path>]] [--networks base,solana,base-sepolia,solana-devnet] [--force]
+  init [--import [--key-file <path>]] [--networks base,solana,base-sepolia,solana-devnet] [--profile mainnet|testnet] [--force]
   status
   pay <url> [--method GET] [--data -] [--header 'k: v']... [--idempotency-key k] [--testnet]
   receipts [--limit 20] [--testnet]

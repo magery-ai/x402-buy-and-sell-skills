@@ -11,7 +11,8 @@ the upstream; `x402-sell` handles the `402`, verification and settlement.
 
 Do not use it for USDT, native ETH/SOL, the `upto` scheme, or an endpoint that
 must be free. v0.2 supports **mainnet** (Base or Solana mainnet) and
-**testnet** (Base Sepolia or Solana Devnet), USDC only, scheme `exact`.
+**testnet** (Base Sepolia via `--network base-sepolia`, or Solana Devnet via
+`--network solana-devnet`), USDC only, scheme `exact`.
 
 ## Wrap a target
 

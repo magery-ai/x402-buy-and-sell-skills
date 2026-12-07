@@ -237,6 +237,21 @@ test("init reads an imported key from stdin", async () => {
   await cleanup();
 });
 
+test("init --profile is documented and an unknown profile is a usage error", async () => {
+  const { home, cleanup } = await makeHome();
+  const x = join(home, "x402");
+  try {
+    const help = await run(["--help"], { home: x });
+    assert.equal(help.code, 0);
+    assert.match(help.out, /--profile mainnet\|testnet/);
+    const bad = await run(["init", "--profile", "devnet"], { home: x });
+    assert.equal(bad.code, 5);
+    assert.match(bad.err, /unknown profile/);
+  } finally {
+    await cleanup();
+  }
+});
+
 test("init --force prints the backup it wrote", { skip: POSIX_MODES }, async () => {
   const { home, cleanup } = await makeHome();
   const x = join(home, "x402");

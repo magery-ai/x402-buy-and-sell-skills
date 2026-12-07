@@ -15,7 +15,7 @@ import { addresses, initWallet } from "./wallet.js";
 import { pay } from "./pay.js";
 import { policyLines } from "./status.js";
 import { resolve as resolveIn } from "./resolve.js";
-import { parseArgs, parseHeader, parseNetworks, UsageError } from "./args.js";
+import { parseArgs, parseHeader, parseNetworks, parseProfile, UsageError } from "./args.js";
 
 /** @param {string} line */
 const out = (line) => process.stdout.write(`${line}\n`);
@@ -48,6 +48,7 @@ export async function init(home, argv) {
     import: "flag",
     "key-file": "value",
     networks: "value",
+    profile: "value",
     force: "flag",
   });
   noPositionals(positionals);
@@ -56,6 +57,7 @@ export async function init(home, argv) {
   const info = await initWallet(home, {
     import: opts.import === true,
     force: opts.force === true,
+    profile: parseProfile(opts.profile),
     networks: parseNetworks(opts.networks),
     input,
   });

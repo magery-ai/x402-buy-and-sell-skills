@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { base58 } from "@scure/base";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { POLICY_FILE } from "../shared/policy.js";
-import { PROFILE_NAMES, profileDir } from "../shared/profile.js";
+import { DEFAULT_PROFILE, PROFILE_NAMES, profileDir } from "../shared/profile.js";
 import { familyOf } from "./networks.js";
 import { ensureStateDirs, writeClosedPolicies } from "./init-state.js";
 import { generateSvm, looksLikeEvmKey, parseEvmKey, parseSvmSecret } from "./wallet-keys.js";
@@ -58,7 +58,7 @@ function backupKeys(home) {
 
 /**
  * @param {string} home
- * @param {{ import?: boolean, force?: boolean, networks?: import("./networks.js").NetworkName[], input?: string }} [opts]
+ * @param {{ import?: boolean, force?: boolean, networks?: import("./networks.js").NetworkName[], input?: string, profile?: import("../shared/profile.js").ProfileName }} [opts]
  * @returns {Promise<WalletInfo & { backup?: string, policies?: string[] }>}
  */
 export async function initWallet(home, opts = {}) {
@@ -105,7 +105,7 @@ export async function initWallet(home, opts = {}) {
   }
   const backup = opts.force && existsSync(join(home, KEYS)) ? backupKeys(home) : undefined;
 
-  const policies = writeClosedPolicies(home, opts.force === true);
+  const policies = writeClosedPolicies(home, opts.force === true, opts.profile ?? DEFAULT_PROFILE);
   if (evmKey !== undefined) writeSecret(keyPath(home, EVM), `${evmKey}\n`);
   if (svmKey !== undefined) writeSecret(keyPath(home, SVM), `${base58.encode(svmKey.secret)}\n`);
 

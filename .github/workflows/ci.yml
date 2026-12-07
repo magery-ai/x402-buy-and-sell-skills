@@ -32,6 +32,55 @@ jobs:
       - run: npm test
       - run: npm run size
 
+  # The Base fork test is the only one that settles real USDC, so it needs a
+  # Base RPC (secret) plus anvil. A job-level `if` cannot read `secrets`, so a
+  # tiny check job turns presence into an output; without the secret the fork
+  # job is skipped with that reason in its name, never a green run of nothing.
+  fork_check:
+    runs-on: ubuntu-latest
+    outputs:
+      present: ${{ steps.secret.outputs.present }}
+    steps:
+      - id: secret
+        env:
+          X402_FORK_RPC: ${{ secrets.X402_FORK_RPC }}
+        run: echo "present=${{ env.X402_FORK_RPC != '' }}" >> "$GITHUB_OUTPUT"
+
+  mainnet_fork:
+    name: mainnet-fork (${{ needs.fork_check.outputs.present == 'true' && 'anvil' || 'skipped - X402_FORK_RPC secret is not set' }})
+    needs: fork_check
+    if: needs.fork_check.outputs.present == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Pinned version + checksum, same reason as the gitleaks step below.
+      - name: Install anvil
+        env:
+          FOUNDRY_VERSION: 1.10.1
+          FOUNDRY_SHA256: 577ba5548f74748c7e75bd324a98084b8812b1a34001b5c9527c832975ad06bc
+        run: |
+          curl -sSfL -o foundry.tar.gz \
+            "https://github.com/foundry-rs/foundry/releases/download/v${FOUNDRY_VERSION}/foundry_v${FOUNDRY_VERSION}_linux_amd64.tar.gz"
+          echo "${FOUNDRY_SHA256}  foundry.tar.gz" | sha256sum -c -
+          tar -xzf foundry.tar.gz anvil
+          install -m 0755 anvil /usr/local/bin/anvil
+          rm -f foundry.tar.gz anvil
+          anvil --version
+      - name: Run the Base fork test
+        env:
+          X402_ANVIL: "1"
+          X402_FORK_RPC: ${{ secrets.X402_FORK_RPC }}
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap tests/integration/mainnet-fork.test.js | tee fork.tap
+          # A skip would mean anvil or the secret vanished: fail, never pass empty.
+          ! grep -q '# SKIP' fork.tap
+
   gitleaks:
     runs-on: ubuntu-latest
     steps:

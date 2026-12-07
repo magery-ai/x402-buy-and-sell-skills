@@ -4,6 +4,37 @@ All notable changes to `@magery-ai/x402-buy-and-sell-skills`. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project uses semantic versioning.
 
+## 0.2.4
+
+### Fixed
+
+- **`init --force` no longer resets the other profile.** It used to rewrite
+  both `policy.json` files, so re-initialising testnet silently erased a
+  mainnet budget a human had set. It now rewrites only the selected profile,
+  after copying the old policy next to it as `policy.json.bak-<timestamp>`
+  (mode `0600`).
+- **`forwardUrl` no longer reads an upstream response without a limit.** The
+  body is streamed and aborted at 1 MiB (`controller.abort()` plus a
+  `ForwardError` 502), matching the existing command-path ceiling
+  (`MAX_STDOUT`).
+
+### Added
+
+- `init --profile mainnet|testnet` (default `mainnet`).
+- The `mainnet_fork` CI job, with a pinned foundry 1.10.1 + sha256, actually
+  runs the Base fork test. Without the `X402_FORK_RPC` secret the job is shown
+  as skipped with the reason instead of passing empty; a skip inside the job
+  is an error.
+
+### Changed
+
+- `@coinbase/cdp-sdk` 1.62.0 to 1.64.0 (transitive zod/abitype; the three high
+  advisories are closed and `npm audit --omit=dev` is clean).
+- Docs separate the profile from the chain: `--testnet` selects the profile,
+  `--network(s)` selects the chain, and `testnet` is the umbrella for Base
+  Sepolia and Solana Devnet.
+- npm keywords: +`stablecoin`, +`api-monetization`.
+
 ## 0.2.3
 
 ### Fixed

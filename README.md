@@ -68,6 +68,13 @@ its own policy, ledger and cache:
 - `~/.x402/mainnet/policy.json`
 - `~/.x402/testnet/policy.json`
 
+Profiles are separate state boundaries: `init --profile testnet --force` rewrites
+the testnet policy (after copying the old file to
+`policy.json.bak-<timestamp>`) and leaves an existing mainnet policy untouched,
+so a testnet re-init never resets a mainnet budget. The wallet keys are shared,
+and `--force` still replaces them — the old set goes to `keys.backup-*`, so the
+old address stays recoverable. Confirm the new address before funding it.
+
 Both start closed (zero caps, empty allowlist) and read-only (`0444`), so the
 edit ritual is `chmod 0644` → edit → `chmod 0444`. A mainnet policy also starts
 with `confirmAbove: 0`, which means every payment needs a typed approval. Set

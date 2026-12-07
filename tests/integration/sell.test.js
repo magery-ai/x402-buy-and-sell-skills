@@ -315,6 +315,19 @@ test("paid: the upstream body is returned and one sale is appended", async (t) =
   assert.equal(rows[0].amount, "1000");
 });
 
+test("paid: an upstream response over 1 MiB is 502, not a buffered body", async (t) => {
+  const big = await listen((req, res) => {
+    res.writeHead(200, { "content-type": "application/octet-stream" });
+    res.end(Buffer.alloc(2 * 1024 * 1024, 0x41));
+  });
+  t.after(() => big.close());
+  const server = await startSell(t, { target: { type: "url", url: big.url } });
+
+  const r = await pay(server.port, "/v1/x");
+  assert.equal(r.status, 502);
+  assert.match(r.body.toString("utf8"), /1 MiB/);
+});
+
 test("mainnet: the 402 advertises Base mainnet and the sale records it", async (t) => {
   const upstream = await startUpstream();
   t.after(() => upstream.close());

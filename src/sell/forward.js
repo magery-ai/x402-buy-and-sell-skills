@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 /** @typedef {{ method: string, url: string, headers: Record<string, string>, body: Buffer }} ForwardRequest */
 /** @typedef {{ status: number, headers: Record<string, string>, body: Buffer }} ForwardResult */
 const MAX_STDOUT = 1024 * 1024;
+const MAX_RESPONSE = 1024 * 1024;
 const MAX_STDERR = 8 * 1024;
 const TIMEOUT_MS = 30_000;
 const WINDOWS = process.platform === "win32";
@@ -21,12 +22,9 @@ export class ForwardError extends Error {
 /** @param {unknown} e @returns {string} */
 const msg = (e) => (e instanceof Error ? e.message : String(e));
 /** @param {Record<string, string>} headers @returns {Record<string, string>} */
-const requestHeaders = (headers) =>
-  Object.fromEntries(
-    Object.entries(headers)
-      .filter(([n, v]) => typeof v === "string" && !DROP_REQUEST.has(n.toLowerCase()) && !n.toLowerCase().startsWith("x-forwarded-"))
-      .map(([n, v]) => [n.toLowerCase(), v]),
-  );
+const requestHeaders = (headers) => Object.fromEntries(Object.entries(headers)
+  .filter(([n, v]) => typeof v === "string" && !DROP_REQUEST.has(n.toLowerCase()) && !n.toLowerCase().startsWith("x-forwarded-"))
+  .map(([n, v]) => [n.toLowerCase(), v]));
 /** Reject `//`, `\` and absolute targets before the join. @param {string} raw @returns {URL} */
 function requestPath(raw) {
   if (raw.startsWith("//") || raw.includes("\\") || /%5c/i.test(raw)) throw new ForwardError(400, "unsafe request path");
@@ -38,23 +36,28 @@ function requestPath(raw) {
 }
 /** @param {Response} response @returns {Record<string, string>} */
 const responseHeaders = (response) => Object.fromEntries([...response.headers].filter(([n]) => !DROP_RESPONSE.has(n.toLowerCase())));
-/**
- * @param {Extract<SellConfig["target"], { type: "url" }>} target
- * @param {ForwardRequest} request
- * @returns {Promise<ForwardResult>}
- */
+/** Count bytes as they arrive; aborting the controller tears the fetch down at the cap. @param {Response} response @param {AbortController} controller @returns {Promise<Buffer>} */
+async function readCapped(response, controller) {
+  const chunks = /** @type {Buffer[]} */ ([]); let total = 0;
+  for await (const chunk of response.body ?? []) {
+    if ((total += chunk.byteLength) > MAX_RESPONSE) { controller.abort(); throw new ForwardError(502, "target response exceeded 1 MiB"); }
+    chunks.push(Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks);
+}
+/** @param {Extract<SellConfig["target"], { type: "url" }>} target @param {ForwardRequest} request @returns {Promise<ForwardResult>} */
 async function forwardUrl(target, request) {
-  const base = new URL(target.url);
-  const parsed = requestPath(request.url);
+  const base = new URL(target.url), parsed = requestPath(request.url);
   const upstream = new URL(base.origin + base.pathname.replace(/\/+$/, "") + parsed.pathname + parsed.search);
   if (upstream.origin !== base.origin) throw new ForwardError(400, "request path escaped the configured origin");
-  /** @type {RequestInit} */
-  const init = { method: request.method, headers: requestHeaders(request.headers), redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS) };
-  if (request.method !== "GET" && request.method !== "HEAD") init.body = new Uint8Array(request.body);
-  /** @type {Response} */
-  let response;
-  try { response = await fetch(upstream, init); } catch (e) { throw new ForwardError(502, `upstream request failed: ${msg(e)}`); }
-  return { status: response.status, headers: responseHeaders(response), body: Buffer.from(await response.arrayBuffer()) };
+  const controller = new AbortController();
+  const body = request.method === "GET" || request.method === "HEAD" ? {} : { body: new Uint8Array(request.body) };
+  const init = /** @type {RequestInit} */ ({ method: request.method, headers: requestHeaders(request.headers), redirect: "manual", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(TIMEOUT_MS)]), ...body });
+  const response = await fetch(upstream, init).catch((e) => { throw new ForwardError(502, `upstream request failed: ${msg(e)}`); });
+  try { return { status: response.status, headers: responseHeaders(response), body: await readCapped(response, controller) }; } catch (e) {
+    if (e instanceof ForwardError) throw e;
+    throw new ForwardError(502, `upstream response failed: ${msg(e)}`);
+  }
 }
 /** @param {Record<string, unknown>} json @param {string} stderr @returns {ForwardResult} */
 function envelope(json, stderr) {
