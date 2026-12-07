@@ -4,6 +4,17 @@ All notable changes to `@magery-ai/x402-buy-and-sell-skills`. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project uses semantic versioning.
 
+## 0.2.5
+
+### Changed
+
+- **Documented that `--force` rotates the shared wallet keys.** 0.2.4 changed
+  only which policy a forced re-init rewrites, but `--force` still replaces the
+  wallet keys, which both profiles share. README and the buy skill now say so,
+  and name the backup path (`keys.backup-*`) and the need to confirm the new
+  address before funding it. Behaviour is unchanged from 0.2.4; this release
+  only makes the contract visible where the changelog reader would look.
+
 ## 0.2.4
 
 ### Fixed
