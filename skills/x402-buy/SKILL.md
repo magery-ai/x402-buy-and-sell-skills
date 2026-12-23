@@ -1,6 +1,11 @@
 ---
 name: x402-buy
-description: Pay an x402 (HTTP 402) API from a local USDC wallet under a code-enforced spend policy, and return the response body.
+description: Pay an x402 (HTTP 402) API with USDC from a local wallet under a code-enforced spend policy, and return the response body.
+license: MIT
+metadata:
+  openclaw:
+    emoji: "💳"
+    homepage: "https://github.com/magery-ai/x402-buy-and-sell-skills"
 ---
 
 # x402-buy

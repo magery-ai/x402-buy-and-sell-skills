@@ -4,6 +4,23 @@ All notable changes to `@magery-ai/x402-buy-and-sell-skills`. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project uses semantic versioning.
 
+## 0.2.7
+
+### Added
+
+- **ClawHub metadata for both skills.** `skills/x402-buy` and `skills/x402-sell`
+  now carry `agents/openai.yaml` (display name, short description, icon paths)
+  and a square `assets/icon.png` cropped from the existing `assets/logo.jpg`, so
+  ClawHub shows an icon, a short summary and a display name on both cards.
+- **Skill frontmatter:** `license: MIT` and `metadata.openclaw` (emoji and
+  homepage) on both SKILL.md files; the sell description names `monetize`.
+
+### Changed
+
+- **README:** the skill catalog section now lists the two ClawHub packages and
+  their `clawhub install` commands instead of "coming soon".
+- Version 0.2.7; no runtime behaviour change.
+
 ## 0.2.6
 
 ### Fixed

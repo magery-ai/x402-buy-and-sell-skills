@@ -1,6 +1,11 @@
 ---
 name: x402-sell
-description: Put an existing HTTP API or local command behind an x402 USDC paywall, as a one-command Express server and an MCP tool.
+description: Add an x402 USDC paywall to an existing HTTP API or local command and monetize it, as a one-command Express server and an MCP tool.
+license: MIT
+metadata:
+  openclaw:
+    emoji: "🏷️"
+    homepage: "https://github.com/magery-ai/x402-buy-and-sell-skills"
 ---
 
 # x402-sell

@@ -241,10 +241,11 @@ from this table.
 | OpenClaw | `x402-install --agent openclaw` |
 | Codex | `x402-install --agent codex` |
 | Any SKILL.md-compatible agent | copy `skills/x402-buy` and `skills/x402-sell` into its skills directory |
+| ClawHub | `clawhub install @magery-ai/x402-buy` or `clawhub install @magery-ai/x402-sell` |
 
 **Standards supported:** [x402 v2](https://x402.org) (client + seller, `exact` scheme) · [Agent Skills](https://agentskills.io) · MCP (the seller exposes a paid `fetch_target` tool over stdio).
 
-**Catalog listings:** coming soon — links will appear here as the skills get published to skill catalogs and marketplaces.
+**Skill catalogs:** on ClawHub — `clawhub install @magery-ai/x402-buy` ([card](https://clawhub.ai/magery-ai/skills/x402-buy)) and `clawhub install @magery-ai/x402-sell` ([card](https://clawhub.ai/magery-ai/skills/x402-sell)).
 
 ## How it stays auditable
 
