@@ -38,7 +38,7 @@ x402 is an open standard: a server replies "402 Payment Required" with a price, 
 
 No cloud wallet. No custody. No build step — the code you read is the code that runs.
 
-Looking for a plain wallet for your agent, without an x402 endpoint in the loop? See [agent-pocket-money](https://github.com/magery-ai/agent-pocket-money): same idea, general purpose sends. Paying through that wallet is next on our list, so today these skills keep their own `~/.x402` wallet.
+Looking for a plain wallet for your agent, without an x402 endpoint in the loop? See [agent-pocket-money](https://github.com/magery-ai/agent-pocket-money): same idea, general purpose sends. These skills keep their own `~/.x402` wallet.
 
 ## Demo
 

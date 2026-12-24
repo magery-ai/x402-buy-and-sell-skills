@@ -11,7 +11,7 @@ import { join } from "node:path";
 const ROOT = join(import.meta.dirname, "..", "..");
 const SKILLS = ["x402-buy", "x402-sell"];
 /** @param {string} rel @returns {string} */
-const read = (rel) => readFileSync(join(ROOT, rel), "utf8");
+const read = (rel) => readFileSync(join(ROOT, rel), "utf8").replace(/\r\n/g, "\n");
 
 test("each skill ships agents/openai.yaml pointing at its own square icon", () => {
   for (const skill of SKILLS) {
